@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OpenTK GL host + Waveform shader + IWaveformRenderer impl. -->
+  <!-- UseWPF: the overlay is a borderless WPF window hosting a GL surface (§6). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rewhisper.Core\Rewhisper.Core.csproj" />
+  </ItemGroup>
+
+</Project>

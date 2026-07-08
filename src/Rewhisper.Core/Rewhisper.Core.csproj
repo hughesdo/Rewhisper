@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Interfaces (§8), engine wrappers, prompt registry, insertion strategies, -->
+  <!-- NetworkGuard. Windows TFM: clipboard + UIA insertion strategies need it. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+  </PropertyGroup>
+
+</Project>

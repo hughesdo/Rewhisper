@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WPF tray host, settings window, status panel, hotkey, workflow orchestration. -->
+  <!-- Self-contained single-file publish target (§9); weights never bundled. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Rewhisper</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rewhisper.Core\Rewhisper.Core.csproj" />
+    <ProjectReference Include="..\Rewhisper.Models\Rewhisper.Models.csproj" />
+    <ProjectReference Include="..\Rewhisper.Overlay\Rewhisper.Overlay.csproj" />
+  </ItemGroup>
+
+</Project>

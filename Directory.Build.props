@@ -1,0 +1,17 @@
+<Project>
+
+  <!-- Shared settings for every Rewhisper project. -->
+  <!-- Windows-only, .NET 8 LTS (§3 of claude.md). SDK 10 builds net8.0 via -->
+  <!-- restored reference packs; the runtime target stays pinned to .NET 8. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Company>Rewhisper</Company>
+    <Product>Rewhisper</Product>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+
+</Project>

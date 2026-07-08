@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Model manifest/registry, IModelProvider, hardware detection (WMI/Windows). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rewhisper.Core\Rewhisper.Core.csproj" />
+  </ItemGroup>
+
+</Project>

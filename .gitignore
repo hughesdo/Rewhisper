@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+*.user
+
+# Publish output
+publish/
+src/Rewhisper.App/bin/publish/
+
+# Rider / VS
+.vs/
+.idea/
+*.suo
+
+# Model weights are NEVER committed (they live under %LOCALAPPDATA%, §3/§9)
+*.gguf
+*.bin
+models/
+
+# Local backup artifacts
+*.zip

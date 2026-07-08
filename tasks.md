@@ -1,0 +1,120 @@
+# Rewhisper — Task Plan (tasks.md)
+
+Staged, walking-skeleton-first. Each stage ends in something runnable. Governed by
+`claude.md`; the §2 security invariant applies to every task. Agent works the bulk
+autonomously and pulls Don in only at the marked **[DON]** decision points.
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **[DON]** = human decision/asset.
+
+---
+
+## Stage 0 — Repo & scaffolding
+
+- [x] Create solution `Rewhisper.sln` (.NET 8, WPF, self-contained single-file publish profile).
+- [x] Project layout: `Rewhisper.App` (WPF tray host), `Rewhisper.Core` (engines,
+      interfaces, workflow), `Rewhisper.Overlay` (OpenTK shader host),
+      `Rewhisper.Models` (provider/manifest), `Rewhisper.Tests`.
+- [x] Define the §8 interfaces as empty contracts up front: `ISttEngine`, `ILlmEngine`,
+      `IModelProvider`, `ISystemPrompt`, `IWaveformRenderer`, `ITextInsertionStrategy`,
+      `IClipboardStrategy`, `ICloudInferenceProvider` (stub, no impl).
+- [x] Add a `NetworkGuard` note/analyzer stub: a single audited place for any HTTP so
+      the §2 invariant is enforceable by inspection.
+- [x] Publish profile proven: produces a single self-contained `.exe`, no weights.
+
+## Stage 1 — Walking skeleton (the risky core, end to end)
+
+Goal: prove invisible-dictation works before building any polish around it.
+
+- [ ] Global hold-to-record hotkey (default `Ctrl+Win`), key-down start / key-up stop.
+- [ ] Mic capture (default device), producing an audio buffer.
+- [ ] STT via Whisper.net with ONE hardcoded small model (e.g. Base.en), loaded from a
+      local path for now (no downloader yet).
+- [ ] LLM via LLamaSharp with ONE hardcoded small Qwen2.5 GGUF, local path.
+- [ ] Apply the hardcoded **Business** system prompt + transcription → rewritten text.
+- [ ] Text injection via **clipboard-paste** primary strategy (save/set/Ctrl+V/restore),
+      clipboard-floor fallback with toast.
+- [ ] Audio buffer discarded after transcription; verify no retention.
+- [ ] **Milestone:** hold hotkey, speak, release, get rewritten text pasted into
+      Notepad/Word/Chrome. CPU-only. No tray UI, no wizard, no shader yet.
+
+## Stage 2 — Tray app + tone + memory policy
+
+- [ ] System tray host: left-click status panel, right-click settings menu.
+- [ ] Tray menu per `claude.md` §10, incl. **ghosted version line** + current mic line.
+- [ ] **[DON]** Tray icon asset (design). Placeholder until delivered.
+- [ ] Tone radio group (one active); wire Business + Casual prompt bodies.
+- [ ] Start Dictation / Pause Service.
+- [ ] Preferred Microphone submenu + Test Microphone.
+- [ ] Memory policy: STT warm; LLM lazy-load + configurable idle-timeout unload;
+      "keep LLM warm" power-user toggle.
+- [ ] Status panel shows: current models, warm/cold state, resident memory, mic.
+
+## Stage 3 — Waveform overlay (OpenTK) with warmup state
+
+- [ ] Borderless, always-on-top, click-through, transparent WPF window, lower-right.
+- [ ] Host OpenTK GL surface behind `IWaveformRenderer`.
+- [ ] Port XorDev "Waveform" GLSL: strip floor mirror/reflection; keep two-buffer
+      feedback (Buffer A → iChannel → main pass).
+- [ ] Fork mic pipeline: branch to a live FFT/waveform texture bound to iChannel0
+      (genuinely mic-reactive).
+- [ ] Implement the four overlay states: Warming up, Listening, Processing, Hidden.
+      Warmup state covers LLM cold-load latency.
+- [ ] **[DON]** Color palette for the overlay (Don to specify; tasteful default until
+      then, readable on light & dark desktops).
+- [ ] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
+
+## Stage 4 — Model manager + hardware detection + downloader
+
+- [ ] Model manifest/registry (data-driven): STT + LLM options, sizes, quants, tiers,
+      pinned HF repo IDs, GitHub Releases mirror URLs, checksums.
+- [ ] `IModelProvider`: resolve, download (anonymous HF), validate (checksum/size),
+      version, store under `%LOCALAPPDATA%`, remove, upgrade.
+- [ ] Hardware detection: RAM, CPU, GPU (detect NVIDIA RTX A1000 vs Intel iGPU).
+- [ ] Tier recommendation logic (Tier 1/2/3 per §5) with user override.
+- [ ] **CUDA backend on-demand fetch** for NVIDIA machines; CPU backend already baked.
+      Silent CPU fallback on GPU init failure.
+- [ ] Settings model manager UI: switch / browse / download / remove / upgrade.
+- [ ] Speech Model ▸ and Language Model ▸ tray submenus reflect installed models.
+
+## Stage 5 — First-run install wizard
+
+- [ ] Guided wizard: detect hardware → recommend default STT+LLM → show recommended /
+      smaller / larger with disk + perf estimates → download → validate → store.
+- [ ] Per-user, no-admin throughout; no elevation anywhere.
+- [ ] Graceful resume if a download is interrupted.
+- [ ] **[DON]** Review wizard copy/flow before lock (short).
+
+## Stage 6 — Prompt editor window
+
+- [ ] Separate editor window: edit built-ins, create custom prompts, export/import.
+- [ ] Prompt library is data (JSON), not code; tray tones read from it.
+- [ ] "Edit System Prompts" (built-ins) vs "Manage Custom Prompts" (library) surfaces.
+
+## Stage 7 — Lifecycle, self-update, resilience
+
+- [ ] `Shell:Startup` per-user startup registration + self-repair if missing.
+- [ ] Self-update: detect install, upgrade in place, user-initiated / opt-in on launch.
+- [ ] Uninstall (per-user, removes app + optionally weights, user choice) + Exit.
+- [ ] Reliability: recover from mic disconnect, headset change, model crash, GPU loss,
+      model load failure. Components auto-restart; tray never dies from one failure.
+
+## Stage 8 — Hardening & release
+
+- [ ] §2 invariant audit pass: confirm zero outbound calls except user-initiated model
+      download / update check. No telemetry, no crash-phone-home.
+- [ ] Memory audit: idle footprint (STT warm, LLM unloaded) is modest; no audio retained.
+- [ ] Cold-start, warm-start, and cross-app injection tests (Word/Outlook/Teams/Chrome/
+      Edge/Notepad).
+- [ ] Self-contained single-file publish; smoke-test on a no-admin, no-.NET machine.
+- [ ] **[DON]** Final naming/version/icon sign-off; ship.
+
+---
+
+## Open items needing Don (consolidated)
+
+- **[DON]** Tray icon asset (Stage 2).
+- **[DON]** Overlay color palette (Stage 3). Full shader already provided; palette TBD.
+- **[DON]** Wizard copy/flow review (Stage 5).
+- **[DON]** Final sign-off (Stage 8).
+- Later/open: additional tone prompt bodies (None / Concise / Programming); exact
+  Qwen2.5 quant sizes per tier (agent proposes from the manifest, Don confirms).
