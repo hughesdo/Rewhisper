@@ -17,13 +17,16 @@ public sealed class TrayIcon : IDisposable
     private readonly DictationController _controller;
     private readonly Action _openStatus;
     private readonly Action _openModelManager;
+    private readonly Action<bool> _openPromptEditor;
     private readonly Action _exit;
 
-    public TrayIcon(DictationController controller, Action openStatus, Action openModelManager, Action exit)
+    public TrayIcon(DictationController controller, Action openStatus, Action openModelManager,
+        Action<bool> openPromptEditor, Action exit)
     {
         _controller = controller;
         _openStatus = openStatus;
         _openModelManager = openModelManager;
+        _openPromptEditor = openPromptEditor;
         _exit = exit;
 
         _notify = new NotifyIcon
@@ -81,8 +84,8 @@ public sealed class TrayIcon : IDisposable
 
         // Tone radio group + prompt editors (editors are Stage 6).
         menu.Items.Add(BuildToneMenu());
-        menu.Items.Add(Ghost("Edit System Prompts (Stage 6)"));
-        menu.Items.Add(Ghost("Manage Custom Prompts (Stage 6)"));
+        menu.Items.Add(Item("Edit System Prompts", () => _openPromptEditor(false)));
+        menu.Items.Add(Item("Manage Custom Prompts", () => _openPromptEditor(true)));
         menu.Items.Add(new ToolStripSeparator());
 
         // Model submenus (manager is Stage 4): show the current models, checked.

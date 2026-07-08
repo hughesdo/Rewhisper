@@ -20,6 +20,7 @@ public partial class App : Application
     private StatusPanel? _statusPanel;
     private OverlayWindow? _overlay;
     private ModelManagerWindow? _modelManager;
+    private PromptEditorWindow? _promptEditor;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -30,12 +31,12 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 5: tray + overlay + model manager + wizard).");
+        Logger.Info("Rewhisper starting (Stage 6: + prompt editor).");
 
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
         _statusPanel = new StatusPanel(_controller);
-        _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), OpenModelManager, Shutdown);
+        _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), OpenModelManager, OpenPromptEditor, Shutdown);
 
         _hotkey = new HoldToRecordHotkey();
         _hotkey.Pressed += () => _controller!.StartListening();
@@ -105,6 +106,18 @@ public partial class App : Application
         _modelManager = new ModelManagerWindow(_controller!);
         _modelManager.Closed += (_, _) => _modelManager = null;
         _modelManager.Show();
+    }
+
+    private void OpenPromptEditor(bool focusCustom)
+    {
+        if (_promptEditor is { IsLoaded: true })
+        {
+            _promptEditor.Activate();
+            return;
+        }
+        _promptEditor = new PromptEditorWindow(_controller!.Prompts, focusCustom);
+        _promptEditor.Closed += (_, _) => _promptEditor = null;
+        _promptEditor.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)

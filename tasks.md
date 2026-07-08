@@ -118,9 +118,13 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 6 — Prompt editor window
 
-- [ ] Separate editor window: edit built-ins, create custom prompts, export/import.
-- [ ] Prompt library is data (JSON), not code; tray tones read from it.
-- [ ] "Edit System Prompts" (built-ins) vs "Manage Custom Prompts" (library) surfaces.
+- [x] Separate editor window (PromptEditorWindow): edit built-in bodies, create/delete
+      custom prompts, reset built-in to default, import/export (JSON file dialogs).
+- [x] Prompt library is data (prompts.json), not code; tray "Tone" reads from the same
+      registry. Built-in body overrides + custom prompts persist via PromptStore.
+      Round-trip unit-tested (custom survives reload; override persists + resets).
+- [x] "Edit System Prompts" (focus built-ins) vs "Manage Custom Prompts" (focus custom)
+      tray entries both open the editor.
 
 ## Stage 7 — Lifecycle, self-update, resilience
 
