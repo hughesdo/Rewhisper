@@ -88,16 +88,21 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 4 — Model manager + hardware detection + downloader
 
-- [ ] Model manifest/registry (data-driven): STT + LLM options, sizes, quants, tiers,
-      pinned HF repo IDs, GitHub Releases mirror URLs, checksums.
-- [ ] `IModelProvider`: resolve, download (anonymous HF), validate (checksum/size),
-      version, store under `%LOCALAPPDATA%`, remove, upgrade.
-- [ ] Hardware detection: RAM, CPU, GPU (detect NVIDIA RTX A1000 vs Intel iGPU).
-- [ ] Tier recommendation logic (Tier 1/2/3 per §5) with user override.
-- [ ] **CUDA backend on-demand fetch** for NVIDIA machines; CPU backend already baked.
-      Silent CPU fallback on GPU init failure.
-- [ ] Settings model manager UI: switch / browse / download / remove / upgrade.
-- [ ] Speech Model ▸ and Language Model ▸ tray submenus reflect installed models.
+- [x] Model manifest/registry (data-driven): embedded `models.json` (6 models across
+      tiers), pinned HF repo IDs, sizes, quants, tiers, SHA-256 for the shipped defaults.
+      GitHub mirror field present (unused until a mirror is set up). ModelCatalog loads it.
+- [x] `IModelProvider` (HttpModelProvider): resolve, download (anonymous HF via
+      NetworkGuard), validate (SHA-256 or size), resumable, store under `%LOCALAPPDATA%`,
+      remove. **Verified**: real 141MB download end-to-end + guard rejects bad hosts.
+- [x] Hardware detection: RAM (Win32), CPU (registry), GPU vendor (WMI). Detects NVIDIA
+      vs Intel iGPU. Verified on-device (i9 / 128GB / GTX 1080 Ti).
+- [x] Tier recommendation logic (Tier 1/2/3 per §5); user can override via the manager.
+- [~] **CUDA backend on-demand fetch**: decision seam + local-presence probe + guaranteed
+      silent CPU fallback are in (GpuBackendResolver); resolves to CPU today. Actual fetch
+      of the CUDA native libs is a scoped follow-up (TODO). CPU path is solid.
+- [x] Settings model manager UI: browse / download (progress) / remove / switch active.
+- [x] Speech Model ▸ and Language Model ▸ tray submenus reflect installed models
+      (radio active, non-installed shown, "Manage models…" opens the window).
 
 ## Stage 5 — First-run install wizard
 

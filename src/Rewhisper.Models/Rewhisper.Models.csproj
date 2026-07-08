@@ -9,4 +9,14 @@
     <ProjectReference Include="..\Rewhisper.Core\Rewhisper.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The model registry is data (§13): adding a model is a manifest edit. -->
+    <EmbeddedResource Include="Manifest\models.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Hardware detection (GPU vendor via WMI) for tier recommendation (§5). -->
+    <PackageReference Include="System.Management" Version="9.0.0" />
+  </ItemGroup>
+
 </Project>

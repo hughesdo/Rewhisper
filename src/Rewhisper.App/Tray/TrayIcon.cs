@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Windows.Forms;
 using Rewhisper.Core.Audio;
+using Rewhisper.Core.Models;
 
 namespace Rewhisper.App.Tray;
 
@@ -15,12 +16,14 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _notify;
     private readonly DictationController _controller;
     private readonly Action _openStatus;
+    private readonly Action _openModelManager;
     private readonly Action _exit;
 
-    public TrayIcon(DictationController controller, Action openStatus, Action exit)
+    public TrayIcon(DictationController controller, Action openStatus, Action openModelManager, Action exit)
     {
         _controller = controller;
         _openStatus = openStatus;
+        _openModelManager = openModelManager;
         _exit = exit;
 
         _notify = new NotifyIcon
@@ -83,8 +86,8 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new ToolStripSeparator());
 
         // Model submenus (manager is Stage 4): show the current models, checked.
-        menu.Items.Add(BuildModelMenu("Speech Model", _controller.SttModel.DisplayName, _controller.SttWarm ? "warm" : "cold"));
-        menu.Items.Add(BuildModelMenu("Language Model", _controller.LlmModel.DisplayName, _controller.LlmWarm ? "warm" : "unloaded"));
+        menu.Items.Add(BuildModelMenu("Speech Model", ModelClass.Stt, _controller.SttModel.Id, _controller.SetSttModelAsync));
+        menu.Items.Add(BuildModelMenu("Language Model", ModelClass.Llm, _controller.LlmModel.Id, _controller.SetLlmModelAsync));
         menu.Items.Add(BuildPaletteMenu());
         menu.Items.Add(new ToolStripSeparator());
 
@@ -168,11 +171,25 @@ public sealed class TrayIcon : IDisposable
         return root;
     }
 
-    private static ToolStripMenuItem BuildModelMenu(string title, string modelName, string state)
+    private ToolStripMenuItem BuildModelMenu(string title, ModelClass cls, string currentId, Func<string, Task> switchAsync)
     {
         var root = new ToolStripMenuItem(title);
-        root.DropDownItems.Add(new ToolStripMenuItem($"{modelName}  ({state})") { Checked = true, Enabled = false });
-        root.DropDownItems.Add(Ghost("Manage models (Stage 4)"));
+        foreach (var model in _controller.Catalog.ForClass(cls))
+        {
+            bool installed = _controller.IsInstalledAsync(model).GetAwaiter().GetResult(); // cheap, sync-completed
+            bool current = model.Id == currentId;
+            string suffix = !installed ? "  (not installed)" : current ? "  (active)" : "";
+            var item = new ToolStripMenuItem(model.DisplayName + suffix)
+            {
+                Checked = current,
+                Enabled = installed && !current,
+            };
+            string id = model.Id;
+            if (installed) item.Click += async (_, _) => await switchAsync(id);
+            root.DropDownItems.Add(item);
+        }
+        root.DropDownItems.Add(new ToolStripSeparator());
+        root.DropDownItems.Add(Item("Manage models…", _openModelManager));
         return root;
     }
 

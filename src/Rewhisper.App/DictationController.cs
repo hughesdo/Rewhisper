@@ -1,4 +1,3 @@
-using System.IO;
 using Rewhisper.Core.Abstractions;
 using Rewhisper.Core.Audio;
 using Rewhisper.Core.Configuration;
@@ -7,6 +6,7 @@ using Rewhisper.Core.Models;
 using Rewhisper.Core.Prompts;
 using Rewhisper.Core.TextInsertion;
 using Rewhisper.Core.Workflow;
+using Rewhisper.Models;
 
 namespace Rewhisper.App;
 
@@ -21,25 +21,14 @@ public enum ServiceState { Idle, Listening, Processing, Paused }
 /// </summary>
 public sealed class DictationController : IDisposable
 {
-    private static readonly string ModelsRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rewhisper", "models");
-
-    // Hardcoded Stage 1/2 dev models (Tier 2); IModelProvider replaces this in Stage 4.
-    public ModelDescriptor SttModel { get; } = new()
-    {
-        Id = "whisper-small-en", DisplayName = "Whisper Small (English)", Class = ModelClass.Stt,
-        HuggingFaceRepo = "ggerganov/whisper.cpp", FileName = "stt/ggml-small.en.bin",
-    };
-
-    public ModelDescriptor LlmModel { get; } = new()
-    {
-        Id = "qwen2.5-3b-instruct-q4km", DisplayName = "Qwen2.5 3B Instruct (Q4_K_M)", Class = ModelClass.Llm,
-        Quant = "Q4_K_M", HuggingFaceRepo = "Qwen/Qwen2.5-3B-Instruct-GGUF",
-        FileName = "llm/qwen2.5-3b-instruct-q4_k_m.gguf",
-    };
+    // Models are manifest-driven (§4); the current selection comes from settings.
+    public ModelDescriptor SttModel { get; private set; }
+    public ModelDescriptor LlmModel { get; private set; }
 
     private readonly SettingsService _settingsService = new();
     private readonly RewhisperSettings _settings;
+    private readonly ModelCatalog _catalog = ModelCatalog.Load();
+    private readonly HttpModelProvider _provider;
     private readonly WhisperSttEngine _stt;
     private readonly LlamaLlmEngine _llm;
     private readonly MicCaptureService _mic;
@@ -50,20 +39,31 @@ public sealed class DictationController : IDisposable
     private ServiceState _state = ServiceState.Idle;
     private bool _busy;
 
+    /// <summary>Detected machine capabilities + recommended tier (§5), for the wizard/status.</summary>
+    public HardwareInfo Hardware { get; } = HardwareDetector.Detect();
+    public HardwareTier RecommendedTier => HardwareDetector.RecommendTier(Hardware);
+    public ModelCatalog Catalog => _catalog;
+    public IModelProvider Provider => _provider;
+
     public DictationController(IWaveformRenderer? overlay = null)
     {
         _overlay = overlay;
         _settings = _settingsService.Load();
+        _provider = new HttpModelProvider(_catalog);
 
-        string ResolvePath(ModelDescriptor m) => Path.Combine(ModelsRoot, m.FileName);
-        _stt = new WhisperSttEngine(ResolvePath);
-        _llm = new LlamaLlmEngine(ResolvePath);
+        SttModel = _catalog.FindById(_settings.ActiveSttModelId)
+                   ?? _catalog.ForClass(ModelClass.Stt).First();
+        LlmModel = _catalog.FindById(_settings.ActiveLlmModelId)
+                   ?? _catalog.ForClass(ModelClass.Llm).First();
+
+        _stt = new WhisperSttEngine(ModelPaths.LocalPath);
+        _llm = new LlamaLlmEngine(ModelPaths.LocalPath);
         _mic = new MicCaptureService { DeviceNumber = _settings.PreferredMicDeviceNumber };
         // Branch 2 of the mic fork (§6): live frames drive the waveform overlay texture.
         _mic.FrameCaptured += frame => _overlay?.PushAudioFrame(frame);
 
         var insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy());
-        _workflow = new DictationWorkflow(_stt, _llm, insertion, LlmModel);
+        _workflow = new DictationWorkflow(_stt, _llm, insertion);
         _workflow.PhaseChanged += OnPhaseChanged;
 
         Prompts = new PromptRegistry(_settings.ActiveToneId);
@@ -94,6 +94,19 @@ public sealed class DictationController : IDisposable
 
     public async Task InitializeAsync()
     {
+        // The GPU backend decision is logged now; CUDA native fetch is a Stage 4 follow-up,
+        // so this resolves to CPU today. A GPU problem never blocks dictation (§5).
+        var backend = GpuBackendResolver.Resolve(Hardware, _settings.AllowGpu);
+        Logger.Info($"Hardware: {Hardware.CpuName}, {Hardware.TotalRamGb:F0}GB RAM, GPU=[{string.Join(", ", Hardware.GpuNames)}]. " +
+                    $"Recommended tier: {RecommendedTier}. Backend: {backend}.");
+
+        if (!await _provider.IsInstalledAsync(SttModel))
+        {
+            Logger.Warn($"STT model '{SttModel.Id}' is not installed. Open the model manager to download it.");
+            Changed?.Invoke();
+            return;
+        }
+
         try
         {
             await _stt.LoadAsync(SttModel);
@@ -145,7 +158,7 @@ public sealed class DictationController : IDisposable
         try
         {
             Logger.Info($"Captured {audio.Duration.TotalSeconds:F1}s. Tone '{Prompts.Active.DisplayName}'.");
-            var outcome = await _workflow.RunAsync(audio, Prompts.Active);
+            var outcome = await _workflow.RunAsync(audio, Prompts.Active, LlmModel);
             Logger.Info($"Result: phase={outcome.Phase}, insertion={outcome.Insertion}.");
         }
         catch (Exception ex)
@@ -193,6 +206,43 @@ public sealed class DictationController : IDisposable
         _mic.DeviceNumber = deviceNumber;
         Persist();
         Logger.Info($"Preferred mic set: {MicName}");
+        Changed?.Invoke();
+    }
+
+    public Task<bool> IsInstalledAsync(ModelDescriptor model) => _provider.IsInstalledAsync(model);
+
+    public Task DownloadModelAsync(ModelDescriptor model, IProgress<ModelDownloadProgress>? progress, CancellationToken ct)
+        => _provider.DownloadAsync(model, progress, ct);
+
+    public Task RemoveModelAsync(ModelDescriptor model) => _provider.RemoveAsync(model);
+
+    /// <summary>Switch the active STT model (must be installed). Warms it immediately (§4).</summary>
+    public async Task SetSttModelAsync(string id)
+    {
+        var model = _catalog.FindById(id);
+        if (model is null || model.Class != ModelClass.Stt) return;
+        if (!await _provider.IsInstalledAsync(model)) { Logger.Warn($"STT '{id}' not installed."); return; }
+
+        SttModel = model;
+        _settings.ActiveSttModelId = id;
+        Persist();
+        try { await _stt.LoadAsync(model); Logger.Info($"STT switched: {model.DisplayName}"); }
+        catch (Exception ex) { Logger.Error($"STT switch failed: {ex.Message}"); }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Switch the active LLM model (must be installed). Lazy-loads on next dictation (§4).</summary>
+    public async Task SetLlmModelAsync(string id)
+    {
+        var model = _catalog.FindById(id);
+        if (model is null || model.Class != ModelClass.Llm) return;
+        if (!await _provider.IsInstalledAsync(model)) { Logger.Warn($"LLM '{id}' not installed."); return; }
+
+        await _llm.UnloadAsync();
+        LlmModel = model;
+        _settings.ActiveLlmModelId = id;
+        Persist();
+        Logger.Info($"LLM switched: {model.DisplayName} (loads on next dictation).");
         Changed?.Invoke();
     }
 

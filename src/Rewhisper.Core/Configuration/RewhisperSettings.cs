@@ -9,6 +9,15 @@ public sealed class RewhisperSettings
     /// <summary>Selected tone id (§10 radio group). Exactly one active.</summary>
     public string ActiveToneId { get; set; } = "business";
 
+    /// <summary>Selected STT model id (from the manifest, §4).</summary>
+    public string ActiveSttModelId { get; set; } = "whisper-small-en";
+
+    /// <summary>Selected LLM model id (from the manifest, §4).</summary>
+    public string ActiveLlmModelId { get; set; } = "qwen2.5-3b-instruct-q4km";
+
+    /// <summary>Allow GPU (CUDA) inference when available; silent CPU fallback otherwise (§5).</summary>
+    public bool AllowGpu { get; set; } = true;
+
     /// <summary>Preferred input device (NAudio WaveIn index); -1 = auto-detect default.</summary>
     public int PreferredMicDeviceNumber { get; set; } = -1;
 

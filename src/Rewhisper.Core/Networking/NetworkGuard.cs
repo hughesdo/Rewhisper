@@ -12,9 +12,9 @@ namespace Rewhisper.Core.Networking;
 /// outbound call name its reason and pass a host allowlist means the invariant is
 /// enforceable by reading THIS ONE FILE, not by auditing the whole tree.
 ///
-/// STUB (Stage 0): this establishes the seam and the allowlist. The actual
-/// <c>HttpClient</c> creation lands with the downloader (Stage 4) and update checker
-/// (Stage 7). No networking is performed yet.
+/// Every outbound request is both authorized (host allowlist) AND sent here, via the one
+/// shared <see cref="HttpClient"/>, so the invariant is enforceable by reading this file.
+/// The update checker (Stage 7) is the only other legitimate caller.
 /// </summary>
 public static class NetworkGuard
 {
@@ -23,6 +23,33 @@ public static class NetworkGuard
     {
         ModelDownload,
         UpdateCheck,
+    }
+
+    // Single shared client. Anonymous only (no HF login, §3). No default timeout so large
+    // model downloads run to completion under the caller's CancellationToken.
+    private static readonly HttpClient Http = CreateClient();
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Rewhisper/0.1 (+local; anonymous)");
+        return client;
+    }
+
+    /// <summary>
+    /// Authorize (§2 allowlist) then send. THE outbound chokepoint: no other code in the
+    /// app creates HttpClients or sends requests. Throws
+    /// <see cref="NetworkGuardViolationException"/> before any bytes leave if the host or
+    /// scheme is not allowed.
+    /// </summary>
+    public static Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        OutboundReason reason,
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseHeadersRead,
+        CancellationToken cancellationToken = default)
+    {
+        Authorize(request.RequestUri!, reason);
+        return Http.SendAsync(request, completionOption, cancellationToken);
     }
 
     /// <summary>

@@ -19,6 +19,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private StatusPanel? _statusPanel;
     private OverlayWindow? _overlay;
+    private ModelManagerWindow? _modelManager;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -29,12 +30,12 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 3: tray host + waveform overlay).");
+        Logger.Info("Rewhisper starting (Stage 4: tray + overlay + model manager).");
 
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
         _statusPanel = new StatusPanel(_controller);
-        _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), Shutdown);
+        _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), OpenModelManager, Shutdown);
 
         _hotkey = new HoldToRecordHotkey();
         _hotkey.Pressed += () => _controller!.StartListening();
@@ -84,6 +85,18 @@ public partial class App : Application
         Logger.Info($"Overlay self-test: GlInfo='{_overlay.GlInfo}', frames={_overlay.FrameCount}, error='{_overlay.LastError ?? "none"}'.");
         _overlay.SetState(Rewhisper.Core.Abstractions.OverlayState.Hidden);
         await Task.Delay(200);
+    }
+
+    private void OpenModelManager()
+    {
+        if (_modelManager is { IsLoaded: true })
+        {
+            _modelManager.Activate();
+            return;
+        }
+        _modelManager = new ModelManagerWindow(_controller!);
+        _modelManager.Closed += (_, _) => _modelManager = null;
+        _modelManager.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)

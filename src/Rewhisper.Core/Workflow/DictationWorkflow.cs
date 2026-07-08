@@ -28,25 +28,19 @@ public sealed class DictationWorkflow
     private readonly ISttEngine _stt;
     private readonly ILlmEngine _llm;
     private readonly ITextInsertionStrategy _insertion;
-    private readonly ModelDescriptor _llmModel;
 
-    public DictationWorkflow(
-        ISttEngine stt,
-        ILlmEngine llm,
-        ITextInsertionStrategy insertion,
-        ModelDescriptor llmModel)
+    public DictationWorkflow(ISttEngine stt, ILlmEngine llm, ITextInsertionStrategy insertion)
     {
         _stt = stt;
         _llm = llm;
         _insertion = insertion;
-        _llmModel = llmModel;
     }
 
     /// <summary>Raised as the pass moves through phases, so the UI/overlay can react.</summary>
     public event Action<DictationPhase>? PhaseChanged;
 
     public async Task<DictationOutcome> RunAsync(
-        AudioBuffer audio, ISystemPrompt tone, CancellationToken cancellationToken = default)
+        AudioBuffer audio, ISystemPrompt tone, ModelDescriptor llmModel, CancellationToken cancellationToken = default)
     {
         Report(DictationPhase.Transcribing);
         TranscriptionResult transcription = await _stt.TranscribeAsync(audio, cancellationToken)
@@ -58,7 +52,7 @@ public sealed class DictationWorkflow
         if (!_llm.IsLoaded)
         {
             Report(DictationPhase.LoadingLlm);
-            await _llm.LoadAsync(_llmModel, cancellationToken).ConfigureAwait(false);
+            await _llm.LoadAsync(llmModel, cancellationToken).ConfigureAwait(false);
         }
 
         Report(DictationPhase.Rewriting);

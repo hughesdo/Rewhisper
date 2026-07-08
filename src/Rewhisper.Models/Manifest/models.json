@@ -1,0 +1,61 @@
+[
+  {
+    "id": "whisper-base-en",
+    "displayName": "Whisper Base (English)",
+    "class": "Stt",
+    "huggingFaceRepo": "ggerganov/whisper.cpp",
+    "fileName": "stt/ggml-base.en.bin",
+    "approxSizeBytes": 147951465,
+    "recommendedTiers": ["Tier1"]
+  },
+  {
+    "id": "whisper-small-en",
+    "displayName": "Whisper Small (English)",
+    "class": "Stt",
+    "huggingFaceRepo": "ggerganov/whisper.cpp",
+    "fileName": "stt/ggml-small.en.bin",
+    "sha256": "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+    "approxSizeBytes": 487614201,
+    "recommendedTiers": ["Tier2", "Tier3"]
+  },
+  {
+    "id": "whisper-medium-en",
+    "displayName": "Whisper Medium (English)",
+    "class": "Stt",
+    "huggingFaceRepo": "ggerganov/whisper.cpp",
+    "fileName": "stt/ggml-medium.en.bin",
+    "approxSizeBytes": 1533763059,
+    "recommendedTiers": ["Tier3"]
+  },
+  {
+    "id": "qwen2.5-1.5b-instruct-q4km",
+    "displayName": "Qwen2.5 1.5B Instruct (Q4_K_M)",
+    "class": "Llm",
+    "quant": "Q4_K_M",
+    "huggingFaceRepo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "fileName": "llm/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "approxSizeBytes": 1117320544,
+    "recommendedTiers": ["Tier1"]
+  },
+  {
+    "id": "qwen2.5-3b-instruct-q4km",
+    "displayName": "Qwen2.5 3B Instruct (Q4_K_M)",
+    "class": "Llm",
+    "quant": "Q4_K_M",
+    "huggingFaceRepo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "fileName": "llm/qwen2.5-3b-instruct-q4_k_m.gguf",
+    "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d",
+    "approxSizeBytes": 2104932768,
+    "recommendedTiers": ["Tier2", "Tier3"]
+  },
+  {
+    "id": "qwen2.5-3b-instruct-q5km",
+    "displayName": "Qwen2.5 3B Instruct (Q5_K_M)",
+    "class": "Llm",
+    "quant": "Q5_K_M",
+    "huggingFaceRepo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "fileName": "llm/qwen2.5-3b-instruct-q5_k_m.gguf",
+    "approxSizeBytes": 2439182752,
+    "recommendedTiers": ["Tier3"]
+  }
+]
