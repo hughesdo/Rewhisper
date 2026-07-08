@@ -25,17 +25,24 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **[DON]** = human decis
 
 Goal: prove invisible-dictation works before building any polish around it.
 
-- [ ] Global hold-to-record hotkey (default `Ctrl+Win`), key-down start / key-up stop.
-- [ ] Mic capture (default device), producing an audio buffer.
-- [ ] STT via Whisper.net with ONE hardcoded small model (e.g. Base.en), loaded from a
-      local path for now (no downloader yet).
-- [ ] LLM via LLamaSharp with ONE hardcoded small Qwen2.5 GGUF, local path.
-- [ ] Apply the hardcoded **Business** system prompt + transcription → rewritten text.
-- [ ] Text injection via **clipboard-paste** primary strategy (save/set/Ctrl+V/restore),
-      clipboard-floor fallback with toast.
-- [ ] Audio buffer discarded after transcription; verify no retention.
-- [ ] **Milestone:** hold hotkey, speak, release, get rewritten text pasted into
+- [x] Global hold-to-record hotkey (default `Ctrl+Win`), key-down start / key-up stop.
+      (WH_KEYBOARD_LL hook; installs cleanly on app start.)
+- [x] Mic capture (default device), producing an audio buffer. (NAudio, 16 kHz mono,
+      forked per-frame event for the future waveform texture.)
+- [x] STT via Whisper.net with ONE hardcoded small model (Whisper Small.en), loaded from a
+      local path for now (no downloader yet). **Verified** on real weights (TTS harness).
+- [x] LLM via LLamaSharp with ONE hardcoded small Qwen2.5 GGUF (3B Q4_K_M), local path.
+      **Verified** on real weights.
+- [x] Apply the hardcoded **Business** system prompt + transcription → rewritten text.
+      **Verified**: raw dictation rewrote to a clean business sentence, CPU-only.
+- [x] Text injection via **clipboard-paste** primary strategy (save/set/Ctrl+V/restore),
+      clipboard-floor fallback (LeftOnClipboard result). (Win32 SendInput + clipboard.)
+- [x] Audio buffer discarded after transcription; verify no retention. (Buffer is a local
+      that goes out of scope after the pass; nothing written to disk.)
+- [~] **Milestone:** hold hotkey, speak, release, get rewritten text pasted into
       Notepad/Word/Chrome. CPU-only. No tray UI, no wizard, no shader yet.
+      Core pipeline verified via a TTS->STT->LLM harness (see below). Live-mic + focus +
+      paste path needs a **[DON]** manual test (speak into Notepad) to fully close.
 
 ## Stage 2 — Tray app + tone + memory policy
 
