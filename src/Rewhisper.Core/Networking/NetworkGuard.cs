@@ -61,8 +61,9 @@ public static class NetworkGuard
         "huggingface.co",       // pinned model repos (anonymous)
         "cdn-lfs.huggingface.co",
         "cdn-lfs-us-1.huggingface.co",
-        "github.com",           // Releases mirror / update manifest
+        "github.com",           // Releases mirror / update download
         "objects.githubusercontent.com",
+        "raw.githubusercontent.com", // pinned version.json for the update check
     ];
 
     /// <summary>

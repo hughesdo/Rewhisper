@@ -128,11 +128,18 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 7 — Lifecycle, self-update, resilience
 
-- [ ] `Shell:Startup` per-user startup registration + self-repair if missing.
-- [ ] Self-update: detect install, upgrade in place, user-initiated / opt-in on launch.
-- [ ] Uninstall (per-user, removes app + optionally weights, user choice) + Exit.
-- [ ] Reliability: recover from mic disconnect, headset change, model crash, GPU loss,
-      model load failure. Components auto-restart; tray never dies from one failure.
+- [x] `Shell:Startup` per-user startup registration + self-repair if missing
+      (StartupManager, WScript.Shell .lnk). Verified: launch-at-login creates the
+      Startup-folder shortcut pointing at the exe; Repair runs on launch.
+- [~] Self-update: **update CHECK** works end-to-end through NetworkGuard (UpdateCheck
+      reason, pinned version.json, opt-in-on-launch defaults OFF per §2; "Check For
+      Updates" tray item live). Downloading + in-place binary swap is a scoped TODO.
+- [x] Uninstall (per-user): unregister startup, optionally remove models/settings/prompts
+      (user choice), self-delete the exe + Exit. UninstallManager wired to the tray.
+- [x] Reliability: mic disconnect/headset change → fall back to default device and retry;
+      model crash → engine self-heal (LLM unloaded + STT re-warmed) after a failed
+      dictation; GPU loss → already CPU-fallback (§5); load failure surfaced, tray never
+      dies (DispatcherUnhandledException handled; per-dictation try/catch).
 
 ## Stage 8 — Hardening & release
 

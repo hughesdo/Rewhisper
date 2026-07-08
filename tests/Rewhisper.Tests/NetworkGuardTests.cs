@@ -32,4 +32,12 @@ public class NetworkGuardTests
         Assert.Throws<NetworkGuardViolationException>(() =>
             NetworkGuard.Authorize(new Uri("http://huggingface.co/x"), NetworkGuard.OutboundReason.ModelDownload));
     }
+
+    [Fact]
+    public void Authorize_UpdateManifestHost_ForUpdateCheck_IsAllowed()
+    {
+        NetworkGuard.Authorize(
+            new Uri("https://raw.githubusercontent.com/donhughes/rewhisper/main/version.json"),
+            NetworkGuard.OutboundReason.UpdateCheck);
+    }
 }

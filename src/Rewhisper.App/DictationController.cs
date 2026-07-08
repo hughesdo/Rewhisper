@@ -132,7 +132,21 @@ public sealed class DictationController : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.Error($"Mic start failed: {ex.Message}");
+            // Resilience (§12): the chosen device may have been unplugged (headset change).
+            // Fall back to the system default and retry once, re-binding on the fly.
+            Logger.Warn($"Mic start failed ({ex.Message}); retrying with the default device.");
+            try
+            {
+                _mic.DeviceNumber = -1;
+                _mic.Start();
+                _overlay?.SetState(OverlayState.Listening);
+                SetState(ServiceState.Listening);
+                Logger.Info("Listening (default device).");
+            }
+            catch (Exception ex2)
+            {
+                Logger.Error($"Mic start failed on default device too: {ex2.Message}");
+            }
         }
     }
 
@@ -164,6 +178,7 @@ public sealed class DictationController : IDisposable
         catch (Exception ex)
         {
             Logger.Error($"Dictation failed: {ex}");
+            await RecoverEnginesAsync();
         }
         finally
         {
@@ -171,6 +186,26 @@ public sealed class DictationController : IDisposable
             _idleUnloader.NotifyActivity();
             _overlay?.SetState(OverlayState.Hidden);
             SetState(ServiceState.Idle);
+        }
+    }
+
+    /// <summary>
+    /// Self-heal after a failed dictation (§12): unload the LLM so it reloads fresh next
+    /// time (covers a crashed/OOM inference), and re-warm the STT engine. Best-effort; a
+    /// recovery failure is logged, never fatal to the tray.
+    /// </summary>
+    private async Task RecoverEnginesAsync()
+    {
+        try
+        {
+            await _llm.UnloadAsync();
+            if (await _provider.IsInstalledAsync(SttModel))
+                await _stt.LoadAsync(SttModel);
+            Logger.Info("Engines recovered after failure (LLM unloaded, STT re-warmed).");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"Engine recovery failed: {ex.Message}");
         }
     }
 
@@ -243,6 +278,16 @@ public sealed class DictationController : IDisposable
         _settings.ActiveLlmModelId = id;
         Persist();
         Logger.Info($"LLM switched: {model.DisplayName} (loads on next dictation).");
+        Changed?.Invoke();
+    }
+
+    /// <summary>Toggle launch-at-login: persist the pref and (un)register the Shell:Startup shortcut (§9).</summary>
+    public void SetLaunchAtLogin(bool enabled)
+    {
+        _settings.LaunchAtLogin = enabled;
+        Persist();
+        Lifecycle.StartupManager.Repair(enabled);
+        Logger.Info($"Launch at Login = {enabled}.");
         Changed?.Invoke();
     }
 

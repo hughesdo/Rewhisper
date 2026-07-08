@@ -1,7 +1,9 @@
 using System.Reflection;
 using System.Windows.Forms;
+using Rewhisper.App.Lifecycle;
 using Rewhisper.Core.Audio;
 using Rewhisper.Core.Models;
+using Rewhisper.Core.Networking;
 
 namespace Rewhisper.App.Tray;
 
@@ -100,16 +102,12 @@ public sealed class TrayIcon : IDisposable
             Checked = _controller.Settings.LaunchAtLogin,
             CheckOnClick = true,
         };
-        launch.Click += (_, _) =>
-        {
-            _controller.Settings.LaunchAtLogin = launch.Checked;
-            Logger.Info($"Launch at Login = {launch.Checked} (registration lands in Stage 7).");
-        };
+        launch.Click += (_, _) => _controller.SetLaunchAtLogin(launch.Checked);
         menu.Items.Add(launch);
-        menu.Items.Add(Ghost("Check For Updates (Stage 7)"));
+        menu.Items.Add(Item("Check For Updates", async () => await CheckForUpdatesAsync()));
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Ghost("Uninstall (Stage 7)"));
+        menu.Items.Add(Item("Uninstall", ConfirmUninstall));
         menu.Items.Add(Item("Exit", _exit));
     }
 
@@ -194,6 +192,41 @@ public sealed class TrayIcon : IDisposable
         root.DropDownItems.Add(new ToolStripSeparator());
         root.DropDownItems.Add(Item("Manage models…", _openModelManager));
         return root;
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        Notify("Checking for updates", "Contacting the update server…");
+        try
+        {
+            var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1, 0);
+            var info = await UpdateChecker.CheckAsync(current);
+            if (info.IsUpdateAvailable)
+                Notify("Update available", $"Version {info.LatestVersion} is available. Download from the project's releases.");
+            else
+                Notify("Up to date", $"You have the latest version ({current.ToString(3)}).");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Update check failed: {ex.Message}");
+            Notify("Update check failed", "Couldn't reach the update server. Try again later.", ToolTipIcon.Warning);
+        }
+    }
+
+    private void ConfirmUninstall()
+    {
+        var confirm = MessageBox.Show(
+            "Uninstall Rewhisper? This removes the app for your user account (no admin needed).",
+            "Uninstall Rewhisper", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (confirm != DialogResult.Yes) return;
+
+        var data = MessageBox.Show(
+            "Also remove downloaded models, settings, and prompts?\n\nYes: remove everything.  No: keep your models and settings.",
+            "Remove local data?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+        if (data == DialogResult.Cancel) return;
+
+        UninstallManager.Uninstall(removeData: data == DialogResult.Yes);
+        _exit();
     }
 
     private async Task TestMicAsync()

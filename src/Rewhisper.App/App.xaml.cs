@@ -31,10 +31,14 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 6: + prompt editor).");
+        Logger.Info("Rewhisper starting (Stage 7: + lifecycle/self-update/resilience).");
 
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
+
+        // Self-repair the startup registration if the user wants launch-at-login (§9).
+        Lifecycle.StartupManager.Repair(_controller.Settings.LaunchAtLogin);
+
         _statusPanel = new StatusPanel(_controller);
         _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), OpenModelManager, OpenPromptEditor, Shutdown);
 
@@ -69,6 +73,27 @@ public partial class App : Application
         }
 
         _tray.Notify("Rewhisper is running", "Hold Ctrl+Win, speak, release. Left-click the tray icon for status.");
+
+        // Opt-in only (§2): no outbound call unless the user explicitly enabled this.
+        if (_controller.Settings.CheckForUpdatesOnLaunch)
+            _ = CheckForUpdatesOnLaunchAsync();
+    }
+
+    private async Task CheckForUpdatesOnLaunchAsync()
+    {
+        try
+        {
+            var current = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1, 0);
+            var info = await Rewhisper.Core.Networking.UpdateChecker.CheckAsync(current);
+            if (info.IsUpdateAvailable)
+                _tray?.Notify("Update available", $"Rewhisper {info.LatestVersion} is available.");
+            else
+                Logger.Info("Update check on launch: up to date.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Update check on launch failed: {ex.Message}");
+        }
     }
 
     /// <summary>

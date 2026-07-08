@@ -27,8 +27,14 @@ public sealed class RewhisperSettings
     /// <summary>Power-user toggle: keep the LLM resident, never idle-unload (§4).</summary>
     public bool KeepLlmWarm { get; set; }
 
-    /// <summary>Launch at login preference (§9). Actual registration lands in Stage 7.</summary>
+    /// <summary>Launch at login preference (§9): registers a Shell:Startup shortcut.</summary>
     public bool LaunchAtLogin { get; set; }
+
+    /// <summary>
+    /// Opt-in "check for updates on launch" (§2, §9). MUST default to false: an update check
+    /// is an outbound call, so it happens on launch only if the user explicitly enables it.
+    /// </summary>
+    public bool CheckForUpdatesOnLaunch { get; set; }
 
     /// <summary>Selected overlay color scheme id (§6). Defaults to Aurora (teal).</summary>
     public string OverlayPaletteId { get; set; } = "aurora";
