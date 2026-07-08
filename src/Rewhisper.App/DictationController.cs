@@ -246,6 +246,15 @@ public sealed class DictationController : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Persist that first-run setup is done (§5), so the wizard won't reappear.</summary>
+    public void MarkSetupComplete()
+    {
+        _settings.SetupComplete = true;
+        Persist();
+    }
+
+    public bool IsSetupComplete => _settings.SetupComplete;
+
     public IReadOnlyList<OverlayPalette> Palettes => OverlayPalettes.All;
 
     public string ActivePaletteId => _settings.OverlayPaletteId;

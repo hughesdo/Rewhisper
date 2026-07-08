@@ -1,0 +1,38 @@
+<Window x:Class="Rewhisper.App.SetupWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to Rewhisper" Width="600" Height="580"
+        WindowStartupLocation="CenterScreen" Background="#1E1E1E"
+        ResizeMode="NoResize">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Welcome to Rewhisper" Foreground="#14A882" FontSize="22" FontWeight="Bold"/>
+            <TextBlock x:Name="HardwareText" Foreground="#9A9A9A" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <!-- Step 1: choose a model set -->
+        <StackPanel Grid.Row="1" x:Name="ChoosePanel">
+            <TextBlock Foreground="#C8C8C8" FontSize="13" TextWrapping="Wrap"
+                       Text="Rewhisper runs entirely on this machine. Pick a model set to download. You can change models later in the model manager."/>
+            <StackPanel x:Name="SetsPanel" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <!-- Step 2: download progress -->
+        <StackPanel Grid.Row="1" x:Name="ProgressPanel" Visibility="Collapsed" VerticalAlignment="Center">
+            <TextBlock x:Name="ProgressTitle" Foreground="#F0F0F0" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock x:Name="ProgressDetail" Foreground="#9A9A9A" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="Bar" Height="8" Minimum="0" Maximum="1" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="SkipButton" Content="Skip for now" MinWidth="110" Padding="10,6" Margin="0,0,10,0"/>
+            <Button x:Name="PrimaryButton" Content="Download and finish" MinWidth="150" Padding="10,6"/>
+        </StackPanel>
+    </Grid>
+</Window>

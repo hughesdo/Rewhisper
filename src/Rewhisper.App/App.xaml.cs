@@ -30,7 +30,7 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 4: tray + overlay + model manager).");
+        Logger.Info("Rewhisper starting (Stage 5: tray + overlay + model manager + wizard).");
 
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
@@ -48,6 +48,14 @@ public partial class App : Application
         catch (Exception ex)
         {
             Logger.Error($"Failed to install hotkey: {ex.Message}");
+        }
+
+        // First-run wizard (§5): detect hardware → choose set → download → store, before
+        // we try to warm any model. Per-user, no admin. Skippable.
+        if (!_controller.IsSetupComplete)
+        {
+            Logger.Info("First run: showing the setup wizard.");
+            await new SetupWizardWindow(_controller).RunAsync();
         }
 
         await _controller.InitializeAsync();

@@ -106,11 +106,15 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 5 — First-run install wizard
 
-- [ ] Guided wizard: detect hardware → recommend default STT+LLM → show recommended /
-      smaller / larger with disk + perf estimates → download → validate → store.
-- [ ] Per-user, no-admin throughout; no elevation anywhere.
-- [ ] Graceful resume if a download is interrupted.
-- [ ] **[DON]** Review wizard copy/flow before lock (short).
+- [x] Guided wizard: detect hardware → recommend a tier's STT+LLM → show Smaller/
+      Balanced/Best with disk estimates + blurbs → download (progress) → validate → store
+      → set active. Shows on first run only (SetupComplete flag); skippable. Verified the
+      first-run gate fires and blocks model warmup until the wizard closes.
+- [x] Per-user, no-admin throughout; no elevation anywhere (same paths as Stage 4).
+- [x] Graceful resume if a download is interrupted (HttpModelProvider Range resume;
+      wizard reuses it — already-installed models are detected and skipped).
+- [ ] **[DON]** Review wizard copy/flow before lock (short): run first-run, eyeball the
+      three choices + wording. Interactive click-through is Don's to sign off.
 
 ## Stage 6 — Prompt editor window
 

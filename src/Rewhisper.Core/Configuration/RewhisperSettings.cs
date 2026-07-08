@@ -32,4 +32,7 @@ public sealed class RewhisperSettings
 
     /// <summary>Selected overlay color scheme id (§6). Defaults to Aurora (teal).</summary>
     public string OverlayPaletteId { get; set; } = "aurora";
+
+    /// <summary>True once the first-run wizard (§5) has been completed or skipped.</summary>
+    public bool SetupComplete { get; set; }
 }
