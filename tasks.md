@@ -46,15 +46,20 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 2 — Tray app + tone + memory policy
 
-- [ ] System tray host: left-click status panel, right-click settings menu.
-- [ ] Tray menu per `claude.md` §10, incl. **ghosted version line** + current mic line.
-- [ ] **[DON]** Tray icon asset (design). Placeholder until delivered.
-- [ ] Tone radio group (one active); wire Business + Casual prompt bodies.
-- [ ] Start Dictation / Pause Service.
-- [ ] Preferred Microphone submenu + Test Microphone.
-- [ ] Memory policy: STT warm; LLM lazy-load + configurable idle-timeout unload;
-      "keep LLM warm" power-user toggle.
-- [ ] Status panel shows: current models, warm/cold state, resident memory, mic.
+- [x] System tray host: left-click status panel, right-click settings menu.
+      (WinForms NotifyIcon; menu rebuilt on open so checks/state stay live.)
+- [x] Tray menu per `claude.md` §10, incl. **ghosted version line** + current mic line.
+      Later-stage items (editors, model manager, updates, uninstall) shown ghosted.
+- [~] **[DON]** Tray icon asset (design). **Placeholder** generated at runtime (teal "R");
+      swap for Don's real icon when delivered.
+- [x] Tone radio group (one active); wire Business + Casual prompt bodies. (Also None;
+      Concise/Programming shown ghosted until authored.)
+- [x] Start Dictation / Pause Service. (Start/Stop is a hotkey-free manual toggle.)
+- [x] Preferred Microphone submenu (radio, Auto-detect default) + Test Microphone
+      (records 1.5s, reports peak level via balloon).
+- [x] Memory policy: STT warm; LLM lazy-load + configurable idle-timeout unload;
+      "keep LLM warm" power-user toggle. (LlmIdleUnloader; unit-tested.)
+- [x] Status panel shows: current models, warm/cold state, resident memory, mic.
 
 ## Stage 3 — Waveform overlay (OpenTK) with warmup state
 

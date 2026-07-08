@@ -6,7 +6,11 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- WinForms is enabled only for the tray NotifyIcon/ContextMenuStrip and the -->
+    <!-- runtime-generated placeholder icon; it adds no external dependency (§3). -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Rewhisper</AssemblyName>
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
