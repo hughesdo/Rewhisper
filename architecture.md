@@ -74,9 +74,9 @@ is therefore a true "the mic is heard" indicator, not a decoration.
 - **Processing**: STT + LLM in flight; brief.
 - **Hidden**: idle.
 
-Shader: XorDev "Waveform," minus floor mirror/reflection, plus new palette, two-buffer
-feedback retained (Buffer A → iChannel1/main). Hosted via OpenTK behind
-`IWaveformRenderer` so the whole renderer can be swapped.
+Shader: Don's "Waveform," a single-pass raymarch minus the floor mirror/reflection, with
+a selectable cosine palette; mic audio bound to iChannel0. Hosted via OpenTK (GLWpfControl)
+behind `IWaveformRenderer` so the whole renderer can be swapped.
 
 ---
 

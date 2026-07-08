@@ -5,17 +5,19 @@ using OpenTK.Graphics.OpenGL4;
 using OpenTK.Wpf;
 using Rewhisper.Core.Abstractions;
 using Rewhisper.Core.Audio;
+using Rewhisper.Core.Models;
 
 namespace Rewhisper.Overlay;
 
 /// <summary>
 /// The Waveform overlay (§6): a borderless, always-on-top, click-through, transparent WPF
-/// window in the lower-right, hosting an OpenTK GL surface that runs the two-buffer feedback
-/// pipeline. Concrete <see cref="IWaveformRenderer"/> so the whole renderer can be swapped.
+/// window in the lower-right, hosting an OpenTK GL surface that runs the single-pass Waveform
+/// shader. Concrete <see cref="IWaveformRenderer"/> so the whole renderer can be swapped.
 ///
-/// GL work happens only inside <see cref="OnRender"/> (context current on the UI thread).
-/// The public interface methods are thread-safe: audio frames land in a lock-guarded builder
-/// and state/visibility changes are marshaled to the UI thread.
+/// The mic audio texture (iChannel0) is the reactivity source. When not Listening, a gentle
+/// synthetic waveform animates the shader so Warming up / Processing still show life. GL work
+/// happens only inside the render callback (context current on the UI thread); the public
+/// interface methods are thread-safe.
 /// </summary>
 public partial class OverlayWindow : Window, IWaveformRenderer
 {
@@ -23,17 +25,15 @@ public partial class OverlayWindow : Window, IWaveformRenderer
     private readonly GLWpfControl _glControl;
     private OverlayState _state = OverlayState.Hidden;
 
-    // GL resources (created lazily on first render).
+    // Selected palette (RGBA phase + tint), applied as shader uniforms.
+    private float[] _phase = OverlayPalettes.Default.Phase;
+    private float[] _tint = OverlayPalettes.Default.Tint;
+
     private bool _glReady;
     private int _vao;
     private int _audioTex;
-    private readonly int[] _fbo = new int[2];
-    private readonly int[] _tex = new int[2];
-    private int _src, _dst = 1;
-    private int _fboWidth, _fboHeight;
     private int _frame;
-    private ShaderProgram? _bufferA;
-    private ShaderProgram? _image;
+    private ShaderProgram? _program;
     private readonly DateTime _start = DateTime.UtcNow;
 
     public OverlayWindow()
@@ -73,6 +73,12 @@ public partial class OverlayWindow : Window, IWaveformRenderer
         else Show();
     }
 
+    public void SetPalette(OverlayPalette palette)
+    {
+        _phase = palette.Phase;
+        _tint = palette.Tint;
+    }
+
     public void PushAudioFrame(ReadOnlySpan<float> magnitudes) => _audio.Append(magnitudes);
 
     public new void Show() => Dispatcher.BeginInvoke(() => { if (!IsVisible) base.Show(); });
@@ -98,58 +104,48 @@ public partial class OverlayWindow : Window, IWaveformRenderer
     private void RenderFrame()
     {
         int screenFbo = GL.GetInteger(GetPName.FramebufferBinding);
-        int w = Math.Max(1, (int)GLControlWidth());
-        int h = Math.Max(1, (int)GLControlHeight());
+        int w = Math.Max(1, (int)(_glControl.ActualWidth > 0 ? _glControl.ActualWidth : Width));
+        int h = Math.Max(1, (int)(_glControl.ActualHeight > 0 ? _glControl.ActualHeight : Height));
 
         EnsureGl();
-        EnsureFramebuffers(w, h);
 
         float time = (float)(DateTime.UtcNow - _start).TotalSeconds;
+
+        // Not Listening: synthesize a gentle idle waveform so Warming up / Processing show life.
+        if (_state is OverlayState.WarmingUp or OverlayState.Processing)
+            FeedIdle(time);
+
         UploadAudioTexture();
 
-        // Pass 1: Buffer A (feedback). iChannel0 = previous Buffer A, iChannel1 = audio.
-        GL.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo[_dst]);
-        GL.Viewport(0, 0, w, h);
-        _bufferA!.Use();
-        BindTexture(0, _tex[_src]);
-        BindTexture(1, _audioTex);
-        SetCommonUniforms(_bufferA, w, h, time);
-        GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
-
-        // Pass 2: Image to the GLWpfControl framebuffer. iChannel0 = Buffer A (current).
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, screenFbo);
         GL.Viewport(0, 0, w, h);
         GL.ClearColor(0f, 0f, 0f, 0f);
         GL.Clear(ClearBufferMask.ColorBufferBit);
-        _image!.Use();
-        BindTexture(0, _tex[_dst]);
-        SetCommonUniforms(_image, w, h, time);
-        GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
-        (_src, _dst) = (_dst, _src);
+        _program!.Use();
+        GL.ActiveTexture(TextureUnit.Texture0);
+        GL.BindTexture(TextureTarget.Texture2D, _audioTex);
+
+        GL.Uniform3(_program.Uniform("iResolution"), w, h, 1f);
+        GL.Uniform1(_program.Uniform("iTime"), time);
+        GL.Uniform1(_program.Uniform("iFrame"), _frame);
+        GL.Uniform1(_program.Uniform("iState"), (int)_state);
+        GL.Uniform1(_program.Uniform("iChannel0"), 0);
+        GL.Uniform4(_program.Uniform("uPhase"), _phase[0], _phase[1], _phase[2], _phase[3]);
+        GL.Uniform4(_program.Uniform("uTint"), _tint[0], _tint[1], _tint[2], _tint[3]);
+
+        GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
         _frame++;
     }
 
-    private void SetCommonUniforms(ShaderProgram p, int w, int h, float time)
+    private void FeedIdle(float time)
     {
-        GL.Uniform3(p.Uniform("iResolution"), w, h, 1f);
-        GL.Uniform1(p.Uniform("iTime"), time);
-        GL.Uniform1(p.Uniform("iFrame"), _frame);
-        GL.Uniform1(p.Uniform("iState"), (int)_state);
-        GL.Uniform1(p.Uniform("iChannel0"), 0);
-        GL.Uniform1(p.Uniform("iChannel1"), 1);
-        int cr = p.Uniform("iChannelResolution[0]");
-        if (cr >= 0)
-        {
-            GL.Uniform3(cr, w, h, 1f);
-            GL.Uniform3(p.Uniform("iChannelResolution[1]"), (float)AudioTextureBuilder.Width, AudioTextureBuilder.Height, 1f);
-        }
-    }
-
-    private static void BindTexture(int unit, int tex)
-    {
-        GL.ActiveTexture(TextureUnit.Texture0 + unit);
-        GL.BindTexture(TextureTarget.Texture2D, tex);
+        // Low-amplitude drifting tone; enough to move the shader without reading as speech.
+        var frame = new float[256];
+        float amp = _state == OverlayState.WarmingUp ? 0.25f : 0.15f;
+        for (int i = 0; i < frame.Length; i++)
+            frame[i] = amp * (float)Math.Sin(i * 0.15 + time * 4.0) * (0.6f + 0.4f * (float)Math.Sin(time * 1.5));
+        _audio.Append(frame);
     }
 
     private void EnsureGl()
@@ -158,8 +154,7 @@ public partial class OverlayWindow : Window, IWaveformRenderer
         _vao = GL.GenVertexArray();
         GL.BindVertexArray(_vao);
 
-        _bufferA = new ShaderProgram(ShaderSources.Vertex, ShaderProgram.WrapShaderToy(ShaderSources.BufferABody));
-        _image = new ShaderProgram(ShaderSources.Vertex, ShaderProgram.WrapShaderToy(ShaderSources.ImageBody));
+        _program = new ShaderProgram(ShaderSources.Vertex, ShaderProgram.WrapShaderToy(ShaderSources.MainBody));
 
         GlInfo = $"{GL.GetString(StringName.Renderer)} / GL {GL.GetString(StringName.Version)}";
         System.Diagnostics.Debug.WriteLine($"[overlay] GL init: {GlInfo}");
@@ -174,45 +169,16 @@ public partial class OverlayWindow : Window, IWaveformRenderer
         _glReady = true;
     }
 
-    private void EnsureFramebuffers(int w, int h)
-    {
-        if (_fboWidth == w && _fboHeight == h && _tex[0] != 0) return;
-
-        for (int i = 0; i < 2; i++)
-        {
-            if (_tex[i] != 0) GL.DeleteTexture(_tex[i]);
-            if (_fbo[i] != 0) GL.DeleteFramebuffer(_fbo[i]);
-
-            _tex[i] = GL.GenTexture();
-            GL.BindTexture(TextureTarget.Texture2D, _tex[i]);
-            GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, w, h, 0,
-                PixelFormat.Rgba, PixelType.UnsignedByte, IntPtr.Zero);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
-
-            _fbo[i] = GL.GenFramebuffer();
-            GL.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo[i]);
-            GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0,
-                TextureTarget.Texture2D, _tex[i], 0);
-            GL.Clear(ClearBufferMask.ColorBufferBit);
-        }
-        _fboWidth = w; _fboHeight = h;
-    }
-
     private void UploadAudioTexture()
     {
         byte[] data = _audio.Build();
         GL.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
+        GL.ActiveTexture(TextureUnit.Texture0);
         GL.BindTexture(TextureTarget.Texture2D, _audioTex);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R8,
             AudioTextureBuilder.Width, AudioTextureBuilder.Height, 0,
             PixelFormat.Red, PixelType.UnsignedByte, data);
     }
-
-    private double GLControlWidth() => _glControl.ActualWidth > 0 ? _glControl.ActualWidth : Width;
-    private double GLControlHeight() => _glControl.ActualHeight > 0 ? _glControl.ActualHeight : Height;
 
     // --- Window placement + click-through ---------------------------------
 
@@ -243,14 +209,9 @@ public partial class OverlayWindow : Window, IWaveformRenderer
     {
         Dispatcher.Invoke(() =>
         {
-            _bufferA?.Dispose();
-            _image?.Dispose();
+            _program?.Dispose();
             if (_audioTex != 0) GL.DeleteTexture(_audioTex);
-            for (int i = 0; i < 2; i++)
-            {
-                if (_tex[i] != 0) GL.DeleteTexture(_tex[i]);
-                if (_fbo[i] != 0) GL.DeleteFramebuffer(_fbo[i]);
-            }
+            if (_vao != 0) GL.DeleteVertexArray(_vao);
             Close();
         });
     }

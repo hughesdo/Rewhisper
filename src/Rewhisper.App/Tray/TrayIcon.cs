@@ -85,6 +85,7 @@ public sealed class TrayIcon : IDisposable
         // Model submenus (manager is Stage 4): show the current models, checked.
         menu.Items.Add(BuildModelMenu("Speech Model", _controller.SttModel.DisplayName, _controller.SttWarm ? "warm" : "cold"));
         menu.Items.Add(BuildModelMenu("Language Model", _controller.LlmModel.DisplayName, _controller.LlmWarm ? "warm" : "unloaded"));
+        menu.Items.Add(BuildPaletteMenu());
         menu.Items.Add(new ToolStripSeparator());
 
         // Launch at Login (registration is Stage 7) + update/uninstall (Stage 7).
@@ -148,6 +149,22 @@ public sealed class TrayIcon : IDisposable
         // Wired-but-unauthored tones (§10): visible, ghosted until bodies exist.
         root.DropDownItems.Add(Ghost("Concise (coming soon)"));
         root.DropDownItems.Add(Ghost("Programming (coming soon)"));
+        return root;
+    }
+
+    private ToolStripMenuItem BuildPaletteMenu()
+    {
+        var root = new ToolStripMenuItem("Overlay Palette");
+        foreach (var palette in _controller.Palettes)
+        {
+            var item = new ToolStripMenuItem(palette.DisplayName)
+            {
+                Checked = palette.Id == _controller.ActivePaletteId,
+            };
+            string id = palette.Id;
+            item.Click += (_, _) => _controller.SetPalette(id);
+            root.DropDownItems.Add(item);
+        }
         return root;
     }
 

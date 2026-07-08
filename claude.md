@@ -67,7 +67,7 @@ default.
 | UI framework       | **WPF**                                   | Best layered-window / per-pixel-alpha transparency for the overlay; mature tray + secondary windows. |
 | STT inference      | **Whisper.net** (whisper.cpp wrapper)     | GGUF/ggml Whisper models. |
 | LLM inference      | **LLamaSharp** (llama.cpp wrapper)        | GGUF Qwen2.5 models. |
-| Shader host        | **OpenTK** (OpenGL 3.3+) inside WPF       | Runs the GLSL Waveform overlay with minimal rewrite; two-buffer feedback preserved. |
+| Shader host        | **OpenTK** (OpenGL 3.3+) inside WPF       | Runs the single-pass GLSL Waveform overlay, mic audio bound to iChannel0. |
 | Model weight host  | **Hugging Face** (pinned repos) + **GitHub Releases** mirror/fallback | Anonymous access only; no HF login in-app. |
 | Local storage      | Lightweight (JSON settings + a small embedded DB only if justified) | Under `%LOCALAPPDATA%`. |
 
@@ -123,15 +123,16 @@ Hardware tiers (for wizard recommendation logic):
 ## 6. The Waveform overlay
 
 A small, borderless, always-on-top, click-through, mostly-transparent WPF window in
-the **lower-right** of the primary screen. It hosts an OpenTK GL surface running a
-slimmed-down version of XorDev's "Waveform" GLSL shader.
+the **lower-right** of the primary screen. It hosts an OpenTK GL surface running Don's
+"Waveform" GLSL shader: a single-pass raymarch driven by the live mic audio texture.
 
-Differences from the source shader (deliberate):
-- **No floor mirror / reflection.** Strip the mirror term and floor reflection.
-- **New color scheme** (palette TBD by Don; pick a tasteful default that reads on
-  both light and dark desktops until specified).
-- **Keep the two-buffer feedback** (Buffer A → iChannel → main pass). The buffering is
-  intentionally visible; it is a small tasteful "show-off," not a full-screen effect.
+Deliberate properties:
+- **No floor mirror / reflection.** The reflection coordinate, its softening terms, and
+  the mirror displacement are removed; the raymarch, cosine palette, mic-driven
+  displacement, and tanh tonemap remain.
+- **Selectable color scheme.** Three palettes ship (Aurora/teal default, Ember/warm,
+  Spectrum/neutral original), chosen from the tray. Alpha is derived from luminance so
+  the effect reads on both light and dark desktops.
 - It is a compact indicator, not a wallpaper. Waveform-only; alpha everywhere else.
 
 **iChannel0 is bound to LIVE MIC AUDIO.** The mic capture pipeline forks:

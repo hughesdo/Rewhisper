@@ -55,7 +55,9 @@ public sealed class ShaderProgram : IDisposable
     /// <summary>
     /// Wrap a ShaderToy-style body (which defines <c>void mainImage(out vec4 fragColor,
     /// in vec2 fragCoord)</c>) with the standard uniforms + a <c>main()</c> that invokes it.
-    /// Keeps the pasted XorDev source unmodified apart from stripping the floor mirror (§6).
+    /// The overlay is transparent over the desktop, so alpha is derived from the color's
+    /// luminance: dark areas become see-through, the bright waveform composites as a glow.
+    /// uPhase / uTint drive the selectable color palette (§6).
     /// </summary>
     public static string WrapShaderToy(string body) =>
         "#version 330 core\n" +
@@ -67,6 +69,12 @@ public sealed class ShaderProgram : IDisposable
         "uniform sampler2D iChannel1;\n" +
         "uniform vec3 iChannelResolution[2];\n" +
         "uniform int iState;\n" +
+        "uniform vec4 uPhase;\n" +
+        "uniform vec4 uTint;\n" +
         body + "\n" +
-        "void main(){ vec4 c = vec4(0.0); mainImage(c, gl_FragCoord.xy); _fragColor = c; }\n";
+        "void main(){\n" +
+        "  vec4 c = vec4(0.0); mainImage(c, gl_FragCoord.xy);\n" +
+        "  float a = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);\n" +
+        "  _fragColor = vec4(c.rgb, a);\n" +
+        "}\n";
 }

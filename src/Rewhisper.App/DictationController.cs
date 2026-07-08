@@ -72,6 +72,8 @@ public sealed class DictationController : IDisposable
         _idleUnloader = new LlmIdleUnloader(
             _llm, TimeSpan.FromSeconds(_settings.LlmIdleTimeoutSeconds), _settings.KeepLlmWarm);
         _idleUnloader.Unloaded += () => { Logger.Info("LLM idle-unloaded (memory reclaimed)."); Changed?.Invoke(); };
+
+        _overlay?.SetPalette(OverlayPalettes.FromId(_settings.OverlayPaletteId));
     }
 
     public PromptRegistry Prompts { get; }
@@ -191,6 +193,20 @@ public sealed class DictationController : IDisposable
         _mic.DeviceNumber = deviceNumber;
         Persist();
         Logger.Info($"Preferred mic set: {MicName}");
+        Changed?.Invoke();
+    }
+
+    public IReadOnlyList<OverlayPalette> Palettes => OverlayPalettes.All;
+
+    public string ActivePaletteId => _settings.OverlayPaletteId;
+
+    public void SetPalette(string id)
+    {
+        var palette = OverlayPalettes.FromId(id);
+        _settings.OverlayPaletteId = palette.Id;
+        _overlay?.SetPalette(palette);
+        Persist();
+        Logger.Info($"Overlay palette set: {palette.DisplayName}");
         Changed?.Invoke();
     }
 

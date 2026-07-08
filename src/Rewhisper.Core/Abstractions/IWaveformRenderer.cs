@@ -1,3 +1,5 @@
+using Rewhisper.Core.Models;
+
 namespace Rewhisper.Core.Abstractions;
 
 /// <summary>
@@ -30,6 +32,9 @@ public interface IWaveformRenderer : IDisposable
 
     /// <summary>Switch the overlay's meaning (§6 state machine).</summary>
     void SetState(OverlayState state);
+
+    /// <summary>Select the overlay color scheme (§6). One of the shipped palettes.</summary>
+    void SetPalette(OverlayPalette palette);
 
     /// <summary>
     /// Push the latest FFT/waveform frame (the mic pipeline's second fork) to be bound to

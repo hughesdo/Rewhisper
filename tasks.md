@@ -67,19 +67,19 @@ Goal: prove invisible-dictation works before building any polish around it.
       (WS_EX_TRANSPARENT|LAYERED|TOOLWINDOW|NOACTIVATE; AllowsTransparency.)
 - [x] Host OpenTK GL surface behind `IWaveformRenderer`. (GLWpfControl; OverlayWindow
       is the concrete renderer, swappable behind the interface.)
-- [~] Port XorDev "Waveform" GLSL: strip floor mirror/reflection; keep two-buffer
-      feedback (Buffer A → iChannel → main pass). **Two-buffer feedback pipeline built
-      and running; PLACEHOLDER shader in place.** Awaiting Don's XorDev source to port
-      (ShaderProgram.WrapShaderToy makes the paste near-verbatim).
+- [x] Integrate Don's "Waveform" GLSL: single-pass raymarch, floor mirror/reflection
+      removed (reflection coord + softening + mirror displacement stripped); raymarch,
+      cosine palette, mic displacement, tanh tonemap kept. Compiles and renders on-device.
 - [x] Fork mic pipeline: branch to a live FFT/waveform texture bound to iChannel0
       (genuinely mic-reactive). (Fft + AudioTextureBuilder → ShaderToy 512x2 R8 texture;
       unit-tested. Mic FrameCaptured feeds it.)
 - [x] Implement the four overlay states: Warming up, Listening, Processing, Hidden.
       Warmup state covers LLM cold-load latency. (Driven by workflow phases.)
-- [~] **[DON]** Color palette for the overlay. Placeholder teal default; Don to specify.
+- [x] Overlay color scheme: three selectable palettes (Aurora/teal default, Ember/warm,
+      Spectrum/neutral original) in the tray; same cosine motion, different color ranges.
 - [~] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
       GL pipeline verified on-device (NVIDIA GL 3.3, ~50fps, 0 errors via self-test);
-      final **visual** look needs Don's eyes once the real shader + palette land.
+      final **visual** sign-off needs Don's eyes (he will test).
 
 ## Stage 4 — Model manager + hardware detection + downloader
 
@@ -131,7 +131,8 @@ Goal: prove invisible-dictation works before building any polish around it.
 ## Open items needing Don (consolidated)
 
 - **[DON]** Tray icon asset (Stage 2).
-- **[DON]** Overlay color palette (Stage 3). Full shader already provided; palette TBD.
+- **[DON]** Overlay visual sign-off (Stage 3): shader integrated + 3 palettes shipped;
+  Don to test the look and tune palettes/ranges to taste.
 - **[DON]** Wizard copy/flow review (Stage 5).
 - **[DON]** Final sign-off (Stage 8).
 - Later/open: additional tone prompt bodies (None / Concise / Programming); exact

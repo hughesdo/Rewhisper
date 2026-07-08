@@ -20,4 +20,7 @@ public sealed class RewhisperSettings
 
     /// <summary>Launch at login preference (§9). Actual registration lands in Stage 7.</summary>
     public bool LaunchAtLogin { get; set; }
+
+    /// <summary>Selected overlay color scheme id (§6). Defaults to Aurora (teal).</summary>
+    public string OverlayPaletteId { get; set; } = "aurora";
 }
