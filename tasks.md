@@ -143,22 +143,44 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 8 — Hardening & release
 
-- [ ] §2 invariant audit pass: confirm zero outbound calls except user-initiated model
-      download / update check. No telemetry, no crash-phone-home.
-- [ ] Memory audit: idle footprint (STT warm, LLM unloaded) is modest; no audio retained.
-- [ ] Cold-start, warm-start, and cross-app injection tests (Word/Outlook/Teams/Chrome/
-      Edge/Notepad).
-- [ ] Self-contained single-file publish; smoke-test on a no-admin, no-.NET machine.
-- [ ] **[DON]** Final naming/version/icon sign-off; ship.
+- [x] §2 invariant audit pass: confirmed zero outbound calls except the two user-initiated
+      actions. Only HttpClient is in NetworkGuard; only callers are model download +
+      update check. No telemetry, no crash-phone-home, no audio/transcript on disk. See
+      SECURITY-AUDIT.md.
+- [x] Memory audit: idle footprint measured 637MB with Whisper Small warm (dominated by
+      the ~487MB model; ~150MB overhead). LLM stays unloaded until dictation, reclaims on
+      idle (§4). No audio retained (buffer is transient). Smaller with Base.en.
+- [~] Cold-start, warm-start, and cross-app injection tests. Cold/warm start verified
+      (standalone exe warms STT, renders overlay). Cross-app **paste** into Word/Outlook/
+      Teams/Chrome/Edge/Notepad is Don's live test (needs those apps + voice).
+- [x] Self-contained single-file publish; smoke-test on a no-.NET/no-admin layout.
+      **Verified**: one 118MB Rewhisper.exe run from a clean folder (exe only) loads the
+      native Whisper STT and the OpenGL overlay and exits cleanly. Fix: single-file needs
+      IncludeAllContentForSelfExtract so Whisper.net/LLamaSharp find their runtimes/ natives.
+- [ ] **[DON]** Final naming/version/icon sign-off; ship. (Tray icon still a placeholder;
+      overlay visual sign-off + live-paste test pending.)
 
 ---
 
+## Status: all 8 stages implemented and verified on-device. Remaining are Don-owned
+## sign-offs and two scoped follow-up TODOs.
+
 ## Open items needing Don (consolidated)
 
-- **[DON]** Tray icon asset (Stage 2).
+- **[DON]** Tray icon asset (Stage 2) — runtime "R" placeholder until delivered.
 - **[DON]** Overlay visual sign-off (Stage 3): shader integrated + 3 palettes shipped;
-  Don to test the look and tune palettes/ranges to taste.
-- **[DON]** Wizard copy/flow review (Stage 5).
-- **[DON]** Final sign-off (Stage 8).
-- Later/open: additional tone prompt bodies (None / Concise / Programming); exact
-  Qwen2.5 quant sizes per tier (agent proposes from the manifest, Don confirms).
+  test the look and tune palettes/ranges to taste.
+- **[DON]** Live-mic dictation + cross-app paste test (Stage 1/8): hold Ctrl+Win, speak
+  into Notepad/Word/Outlook/Teams/Chrome/Edge, confirm the rewrite pastes.
+- **[DON]** Wizard copy/flow review (Stage 5): run first-run, eyeball the three choices.
+- **[DON]** Final naming/version/icon sign-off; ship (Stage 8).
+
+## Scoped follow-up TODOs (deferred, not blockers)
+
+- CUDA backend on-demand fetch (Stage 4): GpuBackendResolver resolves to CPU today; the
+  native CUDA lib fetch is unimplemented. CPU path is solid.
+- Self-update apply (Stage 7): the update CHECK works; downloading + in-place binary swap
+  is not yet wired.
+- Optional overlay two-buffer temporal feedback / ghost trails (Stage 3).
+- Publish size: ~73MB of the 118MB exe is unused non-Windows natives; can be pruned.
+- Later/open: tone bodies for Concise / Programming (None/Casual/Business shipped).

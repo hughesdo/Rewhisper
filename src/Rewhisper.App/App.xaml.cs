@@ -31,7 +31,8 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 7: + lifecycle/self-update/resilience).");
+        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        Logger.Info($"Rewhisper {version?.ToString(3) ?? "0.1.0"} starting.");
 
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
