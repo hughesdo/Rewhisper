@@ -45,18 +45,22 @@ public sealed class DictationController : IDisposable
     private readonly MicCaptureService _mic;
     private readonly DictationWorkflow _workflow;
     private readonly LlmIdleUnloader _idleUnloader;
+    private readonly IWaveformRenderer? _overlay;
 
     private ServiceState _state = ServiceState.Idle;
     private bool _busy;
 
-    public DictationController()
+    public DictationController(IWaveformRenderer? overlay = null)
     {
+        _overlay = overlay;
         _settings = _settingsService.Load();
 
         string ResolvePath(ModelDescriptor m) => Path.Combine(ModelsRoot, m.FileName);
         _stt = new WhisperSttEngine(ResolvePath);
         _llm = new LlamaLlmEngine(ResolvePath);
         _mic = new MicCaptureService { DeviceNumber = _settings.PreferredMicDeviceNumber };
+        // Branch 2 of the mic fork (§6): live frames drive the waveform overlay texture.
+        _mic.FrameCaptured += frame => _overlay?.PushAudioFrame(frame);
 
         var insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy());
         _workflow = new DictationWorkflow(_stt, _llm, insertion, LlmModel);
@@ -107,6 +111,7 @@ public sealed class DictationController : IDisposable
         try
         {
             _mic.Start();
+            _overlay?.SetState(OverlayState.Listening);
             SetState(ServiceState.Listening);
             Logger.Info("Listening.");
         }
@@ -128,6 +133,7 @@ public sealed class DictationController : IDisposable
         if (audio is null)
         {
             Logger.Warn("No audio captured (mic dead or muted?).");
+            _overlay?.SetState(OverlayState.Hidden);
             SetState(ServiceState.Idle);
             return;
         }
@@ -148,6 +154,7 @@ public sealed class DictationController : IDisposable
         {
             _busy = false;
             _idleUnloader.NotifyActivity();
+            _overlay?.SetState(OverlayState.Hidden);
             SetState(ServiceState.Idle);
         }
     }
@@ -165,6 +172,7 @@ public sealed class DictationController : IDisposable
         if (paused)
         {
             if (_state == ServiceState.Listening) _mic.Stop();
+            _overlay?.SetState(OverlayState.Hidden);
             SetState(ServiceState.Paused);
             Logger.Info("Service paused.");
         }
@@ -200,6 +208,14 @@ public sealed class DictationController : IDisposable
         if (phase is DictationPhase.Transcribing or DictationPhase.LoadingLlm
             or DictationPhase.Rewriting or DictationPhase.Inserting)
             SetState(ServiceState.Processing);
+
+        // Drive the overlay (§6): LLM cold-load shows Warming up; the rest shows Processing.
+        _overlay?.SetState(phase switch
+        {
+            DictationPhase.LoadingLlm => OverlayState.WarmingUp,
+            DictationPhase.Transcribing or DictationPhase.Rewriting or DictationPhase.Inserting => OverlayState.Processing,
+            _ => _overlay.State,
+        });
     }
 
     private void SetState(ServiceState state)

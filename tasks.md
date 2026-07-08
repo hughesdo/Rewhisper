@@ -63,17 +63,23 @@ Goal: prove invisible-dictation works before building any polish around it.
 
 ## Stage 3 — Waveform overlay (OpenTK) with warmup state
 
-- [ ] Borderless, always-on-top, click-through, transparent WPF window, lower-right.
-- [ ] Host OpenTK GL surface behind `IWaveformRenderer`.
-- [ ] Port XorDev "Waveform" GLSL: strip floor mirror/reflection; keep two-buffer
-      feedback (Buffer A → iChannel → main pass).
-- [ ] Fork mic pipeline: branch to a live FFT/waveform texture bound to iChannel0
-      (genuinely mic-reactive).
-- [ ] Implement the four overlay states: Warming up, Listening, Processing, Hidden.
-      Warmup state covers LLM cold-load latency.
-- [ ] **[DON]** Color palette for the overlay (Don to specify; tasteful default until
-      then, readable on light & dark desktops).
-- [ ] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
+- [x] Borderless, always-on-top, click-through, transparent WPF window, lower-right.
+      (WS_EX_TRANSPARENT|LAYERED|TOOLWINDOW|NOACTIVATE; AllowsTransparency.)
+- [x] Host OpenTK GL surface behind `IWaveformRenderer`. (GLWpfControl; OverlayWindow
+      is the concrete renderer, swappable behind the interface.)
+- [~] Port XorDev "Waveform" GLSL: strip floor mirror/reflection; keep two-buffer
+      feedback (Buffer A → iChannel → main pass). **Two-buffer feedback pipeline built
+      and running; PLACEHOLDER shader in place.** Awaiting Don's XorDev source to port
+      (ShaderProgram.WrapShaderToy makes the paste near-verbatim).
+- [x] Fork mic pipeline: branch to a live FFT/waveform texture bound to iChannel0
+      (genuinely mic-reactive). (Fft + AudioTextureBuilder → ShaderToy 512x2 R8 texture;
+      unit-tested. Mic FrameCaptured feeds it.)
+- [x] Implement the four overlay states: Warming up, Listening, Processing, Hidden.
+      Warmup state covers LLM cold-load latency. (Driven by workflow phases.)
+- [~] **[DON]** Color palette for the overlay. Placeholder teal default; Don to specify.
+- [~] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
+      GL pipeline verified on-device (NVIDIA GL 3.3, ~50fps, 0 errors via self-test);
+      final **visual** look needs Don's eyes once the real shader + palette land.
 
 ## Stage 4 — Model manager + hardware detection + downloader
 

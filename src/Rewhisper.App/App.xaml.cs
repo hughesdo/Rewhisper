@@ -1,6 +1,7 @@
 using System.Windows;
 using Rewhisper.App.Hotkey;
 using Rewhisper.App.Tray;
+using Rewhisper.Overlay;
 using Application = System.Windows.Application;
 
 namespace Rewhisper.App;
@@ -17,6 +18,7 @@ public partial class App : Application
     private HoldToRecordHotkey? _hotkey;
     private TrayIcon? _tray;
     private StatusPanel? _statusPanel;
+    private OverlayWindow? _overlay;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -27,9 +29,10 @@ public partial class App : Application
             args.Handled = true; // a single failure must not take down the tray (§12)
         };
 
-        Logger.Info("Rewhisper starting (Stage 2 tray host).");
+        Logger.Info("Rewhisper starting (Stage 3: tray host + waveform overlay).");
 
-        _controller = new DictationController();
+        _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
+        _controller = new DictationController(_overlay);
         _statusPanel = new StatusPanel(_controller);
         _tray = new TrayIcon(_controller, () => _statusPanel.ShowNearTray(), Shutdown);
 
@@ -47,7 +50,40 @@ public partial class App : Application
         }
 
         await _controller.InitializeAsync();
+
+        if (Environment.GetEnvironmentVariable("REWHISPER_OVERLAY_SELFTEST") == "1")
+        {
+            await RunOverlaySelfTestAsync();
+            Shutdown();
+            return;
+        }
+
         _tray.Notify("Rewhisper is running", "Hold Ctrl+Win, speak, release. Left-click the tray icon for status.");
+    }
+
+    /// <summary>
+    /// Exercises the GL overlay pipeline without a mic: show it, feed synthetic audio for a
+    /// few seconds, then log the GL renderer, frame count, and any error. Proves context
+    /// creation + shader compile + FBO feedback + render loop run on this machine.
+    /// </summary>
+    private async Task RunOverlaySelfTestAsync()
+    {
+        Logger.Info("Overlay self-test: starting.");
+        _overlay!.SetState(Rewhisper.Core.Abstractions.OverlayState.Listening);
+
+        var rng = new Random(1);
+        for (int i = 0; i < 50; i++)
+        {
+            var frame = new float[320];
+            for (int j = 0; j < frame.Length; j++)
+                frame[j] = 0.6f * (float)Math.Sin(2 * Math.PI * (5 + rng.Next(30)) * j / frame.Length);
+            _overlay.PushAudioFrame(frame);
+            await Task.Delay(40);
+        }
+
+        Logger.Info($"Overlay self-test: GlInfo='{_overlay.GlInfo}', frames={_overlay.FrameCount}, error='{_overlay.LastError ?? "none"}'.");
+        _overlay.SetState(Rewhisper.Core.Abstractions.OverlayState.Hidden);
+        await Task.Delay(200);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -55,6 +91,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _tray?.Dispose();
         _statusPanel?.ForceClose();
+        _overlay?.Dispose();
         _controller?.Dispose();
         Logger.Info("Rewhisper exiting.");
         base.OnExit(e);
