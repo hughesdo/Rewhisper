@@ -77,9 +77,14 @@ Goal: prove invisible-dictation works before building any polish around it.
       Warmup state covers LLM cold-load latency. (Driven by workflow phases.)
 - [x] Overlay color scheme: three selectable palettes (Aurora/teal default, Ember/warm,
       Spectrum/neutral original) in the tray; same cosine motion, different color ranges.
-- [~] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
-      GL pipeline verified on-device (NVIDIA GL 3.3, ~50fps, 0 errors via self-test);
-      final **visual** sign-off needs Don's eyes (he will test).
+- [x] Verify overlay is compact, waveform-only, alpha elsewhere; not full-screen.
+      GL pipeline verified on-device (NVIDIA GL 3.3, ~50fps, 0 errors via self-test).
+      Alpha clamps black to fully transparent (soft floor + premultiplied), so only the
+      waveform shows, no visible box. Don is happy with this stage.
+- [ ] TODO (deferred, low priority): optional true two-buffer temporal feedback — render
+      Don's single-pass shader to an FBO and blend prior frames for ghost-trail fade.
+      Don's shader is single-pass today; the current distance fade is the raymarch itself,
+      not temporal feedback. Additive change; do only if Don wants the ghost trails.
 
 ## Stage 4 — Model manager + hardware detection + downloader
 

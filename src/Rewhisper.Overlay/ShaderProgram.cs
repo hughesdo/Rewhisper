@@ -74,7 +74,11 @@ public sealed class ShaderProgram : IDisposable
         body + "\n" +
         "void main(){\n" +
         "  vec4 c = vec4(0.0); mainImage(c, gl_FragCoord.xy);\n" +
-        "  float a = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);\n" +
-        "  _fragColor = vec4(c.rgb, a);\n" +
+        "  float lum = max(c.r, max(c.g, c.b));\n" +
+        // Soft alpha floor: the faint raymarch wash on black clamps to fully transparent,
+        // so only the waveform shows (no visible box). Tune the 0.05..0.25 range to taste.
+        "  float a = smoothstep(0.05, 0.25, lum);\n" +
+        // Premultiplied alpha: WPF's D3DImage compositor expects it; avoids dark edge fringe.
+        "  _fragColor = vec4(c.rgb * a, a);\n" +
         "}\n";
 }
