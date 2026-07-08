@@ -1,0 +1,15 @@
+# Normalize line endings: let git handle CRLF<->LF so the working tree stays
+# native Windows CRLF while the repo stores LF. Silences the autocrlf warnings.
+* text=auto
+
+*.cs   text
+*.xaml text
+*.csproj text
+*.md   text
+*.json text
+
+# Binary assets: never normalize.
+*.png binary
+*.ico binary
+*.gguf binary
+*.bin binary
