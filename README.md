@@ -158,5 +158,4 @@ two things enterprise security cares about most.
 
 ## License
 
-_TBD._ Choose and add a `LICENSE` before relying on this being reusable. All runtime
-dependencies are permissively licensed (MIT-family), so MIT is a natural fit.
+[MIT](LICENSE) © 2026 Don Hughes. All runtime dependencies are MIT-family licensed.
