@@ -34,28 +34,31 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
     /// Record the window that should receive the paste — the foreground window at the moment
     /// dictation starts (before the overlay shows). Call this on the hotkey key-down.
     /// </summary>
-    public void CaptureForegroundTarget()
-    {
-        _target = GetForegroundWindow();
-        _log?.Invoke($"[paste] captured target: {Describe(_target)}");
-    }
+    public void CaptureForegroundTarget() => _target = GetForegroundWindow();
 
     public async Task<InsertionResult> InsertAsync(string text, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(text)) return InsertionResult.Failed;
 
         _clipboard.SetText(text);
-        _log?.Invoke($"[paste] fg before re-focus: {Describe(GetForegroundWindow())}");
-
         RestoreTargetForeground();
 
         // Give the foreground app a moment to observe the new clipboard + focus, then paste.
         await Task.Delay(80, cancellationToken).ConfigureAwait(false);
 
-        _log?.Invoke($"[paste] fg at paste: {Describe(GetForegroundWindow())}; modifiers: {HeldModifiers()}");
+        (uint sent, int err) = SendCtrlV();
+        bool pasted = sent == 4;
 
-        bool pasted = TrySendCtrlV();
-        _log?.Invoke($"[paste] result: {(pasted ? "Inserted" : "LeftOnClipboard")}");
+        if (pasted)
+        {
+            _log?.Invoke($"[paste] pasted {text.Length} chars into {Describe(_target)}.");
+        }
+        else
+        {
+            // Only dump the full diagnostics when a paste actually fails.
+            _log?.Invoke($"[paste] NOT pasted (SendInput {sent}/4, err={err}). " +
+                         $"fg={Describe(GetForegroundWindow())}; modifiers={HeldModifiers()}. Text left on clipboard.");
+        }
         return pasted ? InsertionResult.Inserted : InsertionResult.LeftOnClipboard;
     }
 
@@ -68,8 +71,8 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
     /// </summary>
     private void RestoreTargetForeground()
     {
-        if (_target == 0 || !IsWindow(_target)) { _log?.Invoke("[paste] no valid target to re-focus."); return; }
-        if (GetForegroundWindow() == _target) { _log?.Invoke("[paste] target already focused."); return; }
+        if (_target == 0 || !IsWindow(_target)) return;
+        if (GetForegroundWindow() == _target) return; // already focused; nothing to do
 
         nint fg = GetForegroundWindow();
         uint fgThread = GetWindowThreadProcessId(fg, out _);
@@ -97,7 +100,7 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
             if (a2) AttachThreadInput(thisThread, targetThread, false);
             SystemParametersInfo(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, prevTimeout, SPIF_SENDCHANGE);
         }
-        _log?.Invoke($"[paste] SetForegroundWindow -> {ok} (attach fg={a1}, target={a2}, err={err})");
+        if (!ok) _log?.Invoke($"[paste] re-focus failed: SetForegroundWindow err={err} (attach fg={a1}, target={a2}).");
     }
 
     private const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
@@ -105,7 +108,7 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
     private const uint SPIF_SENDCHANGE = 0x02;
     private const int SW_SHOW = 5;
 
-    private bool TrySendCtrlV()
+    private static (uint sent, int err) SendCtrlV()
     {
         const ushort VK_CONTROL = 0x11;
         const ushort VK_V = 0x56;
@@ -120,9 +123,7 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
         };
 
         uint sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
-        int err = Marshal.GetLastWin32Error();
-        _log?.Invoke($"[paste] SendInput sent {sent}/{inputs.Length} (err={err})");
-        return sent == inputs.Length;
+        return (sent, Marshal.GetLastWin32Error());
     }
 
     private static INPUT KeyInput(ushort vk, uint flags) => new()
