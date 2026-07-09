@@ -176,11 +176,36 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint hWnd, StringBuilder text, int count);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
+    /// <summary>
+    /// Marshaled size of the INPUT struct, which MUST equal the OS's sizeof(INPUT)
+    /// (40 on x64, 28 on x86) or SendInput fails with ERROR_INVALID_PARAMETER. Exposed for
+    /// a regression test — the struct compiles fine at the wrong size, the bug is runtime-only.
+    /// </summary>
+    internal static int MarshaledInputSize => Marshal.SizeOf<INPUT>();
+
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT { public uint type; public InputUnion U; }
 
+    // The union MUST be sized to its largest member (MOUSEINPUT), or Marshal.SizeOf<INPUT>
+    // is too small and SendInput fails with ERROR_INVALID_PARAMETER (87) sending 0 events.
     [StructLayout(LayoutKind.Explicit)]
-    private struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; }
+    private struct InputUnion
+    {
+        [FieldOffset(0)] public MOUSEINPUT mi;
+        [FieldOffset(0)] public KEYBDINPUT ki;
+        [FieldOffset(0)] public HARDWAREINPUT hi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public nint dwExtraInfo;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct KEYBDINPUT
@@ -190,5 +215,13 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
         public uint dwFlags;
         public uint time;
         public nint dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HARDWAREINPUT
+    {
+        public uint uMsg;
+        public ushort wParamL;
+        public ushort wParamH;
     }
 }
