@@ -21,3 +21,7 @@ models/
 
 # Local backup artifacts
 *.zip
+
+# Personal / local-only working files (kept out of the public repo)
+yolo.bat
+Misc_Notes/
