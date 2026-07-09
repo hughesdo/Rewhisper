@@ -4,44 +4,37 @@ using Rewhisper.Core.Abstractions;
 namespace Rewhisper.Core.TextInsertion;
 
 /// <summary>
-/// PRIMARY text-injection strategy (§7.1): save clipboard, set generated text, synthesize
-/// Ctrl+V to the foreground window, restore the original clipboard a beat later. Every
+/// PRIMARY text-injection strategy (§7.1): set the generated text on the clipboard and
+/// synthesize Ctrl+V to the foreground window, so the result is pasted automatically. Every
 /// target app (Word, Outlook, Teams, Chrome/Edge, Notepad) honors Ctrl+V, so this is the
-/// uniform path, not a fallback. If the clipboard cannot be set, the floor is to leave the
-/// text on the clipboard and let the caller toast "paste manually."
+/// uniform path, not a fallback.
+///
+/// Per Don's preference, the dictated text is LEFT on the clipboard (not restored): this
+/// makes the auto-paste race-free (nothing overwrites the clipboard before Ctrl+V lands) and
+/// lets the user paste again manually. If Ctrl+V can't be synthesized (some elevated/secure
+/// windows), the floor is that the text is still on the clipboard for a manual paste.
 /// </summary>
 public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
 {
     private readonly IClipboardStrategy _clipboard;
-    private readonly int _restoreDelayMs;
 
-    public ClipboardPasteInsertionStrategy(IClipboardStrategy clipboard, int restoreDelayMs = 250)
+    public ClipboardPasteInsertionStrategy(IClipboardStrategy clipboard)
     {
         _clipboard = clipboard;
-        _restoreDelayMs = restoreDelayMs;
     }
 
     public async Task<InsertionResult> InsertAsync(string text, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(text)) return InsertionResult.Failed;
 
-        object? saved = _clipboard.Save();
         _clipboard.SetText(text);
 
-        // Give the foreground app a moment to observe the new clipboard content.
+        // Give the foreground app a moment to observe the new clipboard content, then paste.
         await Task.Delay(40, cancellationToken).ConfigureAwait(false);
 
         bool pasted = TrySendCtrlV();
-        if (!pasted)
-        {
-            // Floor (§7.1): leave text on the clipboard; do NOT restore over it.
-            return InsertionResult.LeftOnClipboard;
-        }
-
-        // Restore the user's original clipboard after the paste has been consumed.
-        await Task.Delay(_restoreDelayMs, cancellationToken).ConfigureAwait(false);
-        _clipboard.Restore(saved);
-        return InsertionResult.Inserted;
+        // Either way the dictated text stays on the clipboard (no restore).
+        return pasted ? InsertionResult.Inserted : InsertionResult.LeftOnClipboard;
     }
 
     private static bool TrySendCtrlV()

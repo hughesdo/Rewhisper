@@ -147,7 +147,10 @@ primary "is it working?" affordance.
 1. **Warming up** — LLM (or STT) is loading. Distinct visual (e.g. idle pulse / spin
    of the buffer feedback with no audio reactivity). Covers cold-load latency.
 2. **Listening** — live, mic-reactive waveform. This is the recording indicator.
-3. **Processing** — transcription + rewrite in flight (brief).
+3. **Processing** — after recording ends, the same window becomes an AI pipeline status
+   indicator: the current stage animates as wavy text over the shader
+   ("Speech-to-Text (STT) Inference", "LLM Inference", ...) with a per-stage elapsed timer
+   and a total elapsed counter in the lower-right corner.
 4. **Hidden** — not recording, nothing to show.
 
 The renderer must sit behind an interface (`IWaveformRenderer` or similar) so the
@@ -172,10 +175,11 @@ implementation can be swapped later. The shader is plugged into that interface.
 
 ### 7.1 Text injection (the load-bearing hard part)
 Primary strategy, matching the reference apps, is **clipboard-paste**:
-1. Save the user's current clipboard contents.
-2. Set clipboard to the generated text.
-3. Synthesize `Ctrl+V` to the foreground window.
-4. Restore the original clipboard a beat later.
+1. Set clipboard to the generated text.
+2. Synthesize `Ctrl+V` to the foreground window (auto-paste).
+3. Leave the dictated text on the clipboard (Don's preference): the original clipboard is
+   NOT restored. This makes auto-paste race-free (nothing overwrites the clipboard before
+   Ctrl+V lands) and lets the user paste again manually.
 
 This is uniform across Word, Outlook, Teams, Chrome/Edge textareas, Notepad — every
 one honors Ctrl+V. Treat it as the PRIMARY path, not a fallback.
@@ -226,7 +230,10 @@ be torn open to add them later.
   **repair** its own startup registration if it goes missing.
 - User-accessible **Uninstall** and **Exit** in the tray menu.
 
-All models live under the user-space data dir. No admin, no Program Files writes.
+Model weights live in a SHARED per-user location, `%LOCALAPPDATA%\AIModelWeights\models`
+(not under Rewhisper), so they can be large and reused by other local tools. Rewhisper's
+own data (logs, settings, prompts) stays under `%LOCALAPPDATA%\Rewhisper`. Existing installs
+are migrated automatically. No admin, no Program Files writes.
 
 ---
 

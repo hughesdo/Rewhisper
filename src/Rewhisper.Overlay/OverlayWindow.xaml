@@ -6,5 +6,21 @@
         ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         ResizeMode="NoResize" IsHitTestVisible="False"
         Width="320" Height="180">
-    <Grid x:Name="Root"/>
+    <!-- The GL surface is inserted at child index 0 in code; this status layer composites
+         over it after recording ends (Task 2), reusing the same window. -->
+    <Grid x:Name="Root">
+        <Grid x:Name="StatusLayer" Visibility="Collapsed">
+            <Border Background="#D8121212" CornerRadius="10" Margin="8">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="14,0">
+                    <!-- Animated per-letter stage label -->
+                    <StackPanel x:Name="LetterPanel" Orientation="Horizontal" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="StepElapsedText" HorizontalAlignment="Center"
+                               Foreground="#9FE8DA" FontSize="12" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+            <!-- Total elapsed, lower-right corner -->
+            <TextBlock x:Name="TotalElapsedText" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                       Foreground="#7FB8AE" FontSize="11" Margin="0,0,20,16"/>
+        </Grid>
+    </Grid>
 </Window>

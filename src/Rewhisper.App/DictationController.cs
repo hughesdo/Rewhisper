@@ -336,6 +336,16 @@ public sealed class DictationController : IDisposable
             DictationPhase.Transcribing or DictationPhase.Rewriting or DictationPhase.Inserting => OverlayState.Processing,
             _ => _overlay.State,
         });
+
+        // Task 2: show the active AI pipeline stage as animated text on the overlay.
+        _overlay?.SetPipelineStatus(phase switch
+        {
+            DictationPhase.Transcribing => "Speech-to-Text (STT) Inference",
+            DictationPhase.LoadingLlm => "LLM Inference (loading model)",
+            DictationPhase.Rewriting => "LLM Inference",
+            DictationPhase.Inserting => "Pasting result",
+            _ => null,
+        });
     }
 
     private void SetState(ServiceState state)

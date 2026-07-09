@@ -34,6 +34,18 @@ public partial class App : Application
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         Logger.Info($"Rewhisper {version?.ToString(3) ?? "0.1.0"} starting.");
 
+        // Migrate model weights from the legacy app dir to the shared AIModelWeights location
+        // before any model access. Automatic, one-time, no user intervention.
+        try
+        {
+            if (Rewhisper.Models.ModelPaths.MigrateFromLegacy())
+                Logger.Info("Migrated model weights to the shared AIModelWeights location.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"Model weight migration failed: {ex.Message}");
+        }
+
         _overlay = new OverlayWindow(); // created hidden; shown by state changes (§6)
         _controller = new DictationController(_overlay);
 
@@ -116,6 +128,13 @@ public partial class App : Application
             _overlay.PushAudioFrame(frame);
             await Task.Delay(40);
         }
+
+        // Exercise the Task 2 pipeline status overlay (animated label + elapsed timers).
+        _overlay.SetState(Rewhisper.Core.Abstractions.OverlayState.Processing);
+        _overlay.SetPipelineStatus("Speech-to-Text (STT) Inference");
+        await Task.Delay(1500);
+        _overlay.SetPipelineStatus("LLM Inference");
+        await Task.Delay(1500);
 
         Logger.Info($"Overlay self-test: GlInfo='{_overlay.GlInfo}', frames={_overlay.FrameCount}, error='{_overlay.LastError ?? "none"}'.");
         _overlay.SetState(Rewhisper.Core.Abstractions.OverlayState.Hidden);

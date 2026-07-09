@@ -221,8 +221,10 @@ public sealed class TrayIcon : IDisposable
         if (confirm != DialogResult.Yes) return;
 
         var data = MessageBox.Show(
-            "Also remove downloaded models, settings, and prompts?\n\nYes: remove everything.  No: keep your models and settings.",
-            "Remove local data?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            "Also remove your Rewhisper settings, prompts, and logs?\n\n" +
+            "Downloaded AI model weights are kept (they live in the shared AIModelWeights " +
+            "folder and may be used by other tools).",
+            "Remove Rewhisper data?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         if (data == DialogResult.Cancel) return;
 
         UninstallManager.Uninstall(removeData: data == DialogResult.Yes);

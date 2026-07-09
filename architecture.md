@@ -125,7 +125,7 @@ only where it helps. Any GPU failure falls back to CPU, logged, never fatal.
 - **Manifest-driven**: a data registry lists each model (class STT/LLM, size, quant,
   tier fit, pinned HF repo id, GitHub Releases mirror, checksum, disk estimate).
 - `IModelProvider`: resolve → download (anonymous HF, GitHub fallback) → validate
-  (checksum/size) → version → store under `%LOCALAPPDATA%\Rewhisper\models\` → allow
+  (checksum/size) → version → store under the shared `%LOCALAPPDATA%\AIModelWeights\models\` → allow
   remove / upgrade. Adding a model = manifest edit, ideally no code change.
 - Wizard and settings model-manager both drive this same provider.
 
