@@ -63,7 +63,7 @@ public sealed class DictationController : IDisposable
         // Branch 2 of the mic fork (§6): live frames drive the waveform overlay texture.
         _mic.FrameCaptured += frame => _overlay?.PushAudioFrame(frame);
 
-        _insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy());
+        _insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy(), Logger.Info);
         _workflow = new DictationWorkflow(_stt, _llm, _insertion);
         _workflow.PhaseChanged += OnPhaseChanged;
 
