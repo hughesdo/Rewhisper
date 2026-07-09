@@ -33,6 +33,7 @@ public sealed class DictationController : IDisposable
     private readonly LlamaLlmEngine _llm;
     private readonly MicCaptureService _mic;
     private readonly DictationWorkflow _workflow;
+    private readonly ClipboardPasteInsertionStrategy _insertion;
     private readonly LlmIdleUnloader _idleUnloader;
     private readonly IWaveformRenderer? _overlay;
 
@@ -62,8 +63,8 @@ public sealed class DictationController : IDisposable
         // Branch 2 of the mic fork (§6): live frames drive the waveform overlay texture.
         _mic.FrameCaptured += frame => _overlay?.PushAudioFrame(frame);
 
-        var insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy());
-        _workflow = new DictationWorkflow(_stt, _llm, insertion);
+        _insertion = new ClipboardPasteInsertionStrategy(new Win32ClipboardStrategy());
+        _workflow = new DictationWorkflow(_stt, _llm, _insertion);
         _workflow.PhaseChanged += OnPhaseChanged;
 
         Prompts = new PromptRegistry(_settings.ActiveToneId);
@@ -123,6 +124,11 @@ public sealed class DictationController : IDisposable
     public void StartListening()
     {
         if (_busy || _state is ServiceState.Paused or ServiceState.Listening) return;
+
+        // Capture the target window NOW, before the overlay shows or foreground shifts, so the
+        // rewrite pastes into the app the user was focused on (§7.1).
+        _insertion.CaptureForegroundTarget();
+
         try
         {
             _mic.Start();

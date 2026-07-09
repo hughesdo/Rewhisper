@@ -17,11 +17,20 @@ namespace Rewhisper.Core.TextInsertion;
 public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
 {
     private readonly IClipboardStrategy _clipboard;
+    private nint _target;
 
     public ClipboardPasteInsertionStrategy(IClipboardStrategy clipboard)
     {
         _clipboard = clipboard;
     }
+
+    /// <summary>
+    /// Record the window that should receive the paste — the foreground window at the moment
+    /// dictation starts (before the overlay shows). Call this on the hotkey key-down. The
+    /// overlay is click-through / no-activate, but the hotkey chord (Win key) or first show
+    /// can still shift foreground, so we re-focus this exact window before Ctrl+V.
+    /// </summary>
+    public void CaptureForegroundTarget() => _target = GetForegroundWindow();
 
     public async Task<InsertionResult> InsertAsync(string text, CancellationToken cancellationToken = default)
     {
@@ -29,12 +38,39 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
 
         _clipboard.SetText(text);
 
+        // Re-focus the app that had focus when dictation started, so Ctrl+V lands there and
+        // not on the overlay or the desktop.
+        RestoreTargetForeground();
+
         // Give the foreground app a moment to observe the new clipboard content, then paste.
-        await Task.Delay(40, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(60, cancellationToken).ConfigureAwait(false);
 
         bool pasted = TrySendCtrlV();
         // Either way the dictated text stays on the clipboard (no restore).
         return pasted ? InsertionResult.Inserted : InsertionResult.LeftOnClipboard;
+    }
+
+    /// <summary>
+    /// Bring the captured target window back to the foreground. SetForegroundWindow is
+    /// normally blocked unless the caller owns the foreground, so we briefly attach our input
+    /// thread to the target's thread — the standard way to bypass the foreground lock.
+    /// </summary>
+    private void RestoreTargetForeground()
+    {
+        if (_target == 0 || !IsWindow(_target)) return;
+        if (GetForegroundWindow() == _target) return; // already focused; nothing to do
+
+        uint targetThread = GetWindowThreadProcessId(_target, out _);
+        uint thisThread = GetCurrentThreadId();
+        bool attached = targetThread != thisThread && AttachThreadInput(thisThread, targetThread, true);
+        try
+        {
+            SetForegroundWindow(_target);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(thisThread, targetThread, false);
+        }
     }
 
     private static bool TrySendCtrlV()
@@ -63,6 +99,13 @@ public sealed class ClipboardPasteInsertionStrategy : ITextInsertionStrategy
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hWnd);
+    [DllImport("user32.dll")] private static extern bool IsWindow(nint hWnd);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT { public uint type; public InputUnion U; }
